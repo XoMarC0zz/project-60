@@ -2,12 +2,24 @@
 // state on first run and is editable from Plan > Edit. Nothing in the app
 // reads this file after that first copy.
 
+// Muscles are split finely for the heatmap. Each belongs to a group, and the
+// weekly set targets are counted per group (a row that works lats and upper
+// back is one set for "Back", not two).
 export const MUSCLES = {
-  chest: 'Chest', back: 'Back', side_delts: 'Side delts', rear_delts: 'Rear delts',
-  front_delts: 'Front delts', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms',
-  quads: 'Quads', hamstrings: 'Hamstrings', glutes: 'Glutes', calves: 'Calves',
-  adductors: 'Adductors', abs: 'Abs',
+  front_delts: 'Front delts', side_delts: 'Side delts', rear_delts: 'Rear delts',
+  upper_chest: 'Upper chest', mid_chest: 'Mid chest',
+  lats: 'Lats', upper_back: 'Upper back', traps: 'Traps', lower_back: 'Lower back',
+  biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms',
+  abs: 'Abs', obliques: 'Obliques',
+  quads: 'Quads', adductors: 'Adductors', hamstrings: 'Hamstrings', glutes: 'Glutes', calves: 'Calves',
 };
+export const GROUPS = {
+  chest: 'Chest', back: 'Back', side_delts: 'Side delts', rear_delts: 'Rear delts', front_delts: 'Front delts',
+  biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms', quads: 'Quads', hamstrings: 'Hamstrings',
+  glutes: 'Glutes', calves: 'Calves', adductors: 'Adductors', abs: 'Abs', lower_back: 'Lower back',
+};
+export const GROUP_OF = { upper_chest: 'chest', mid_chest: 'chest', lats: 'back', upper_back: 'back', traps: 'back', obliques: 'abs' };
+export const groupsOf = ms => [...new Set(ms.map(m => GROUP_OF[m] || m))];
 
 // Session kinds: icon + colour, so a session is recognisable without reading.
 export const KINDS = {
@@ -29,35 +41,37 @@ const ex = (id, name, type, primary, secondary = [], more = {}) =>
 const it = (e, sets, min, max, rest) => ({ ex: e, sets, min, max, rest });
 
 export function project60() {
+  // ex(id, name, type, main muscles, second muscles). A compound lift has
+  // more than one main muscle.
   const exercises = [
-    ex('lat_raise', 'DB Lateral Raise', 'db', ['side_delts']),
+    ex('lat_raise', 'DB Lateral Raise', 'db', ['side_delts'], ['traps']),
     ex('incline_curl', 'Incline DB Curl', 'db', ['biceps'], ['forearms']),
-    ex('rear_fly', 'DB Rear Delt Fly', 'db', ['rear_delts']),
-    ex('incline_press', 'Incline DB Press', 'db', ['chest'], ['triceps', 'front_delts'],
+    ex('rear_fly', 'DB Rear Delt Fly', 'db', ['rear_delts'], ['upper_back']),
+    ex('incline_press', 'Incline DB Press', 'db', ['upper_chest', 'front_delts'], ['triceps', 'mid_chest'],
       { startW: [19.5, 19.5, 19.5, 14], tip: 'Heavy first, lighter back-off sets.' }),
-    ex('pullup', 'Assisted Pull-Up', 'assist', ['back'], ['biceps'],
+    ex('pullup', 'Assisted Pull-Up', 'assist', ['lats'], ['biceps', 'upper_back', 'forearms'],
       { tip: 'Full hang to chin over. Slow down.' }),
-    ex('dip', 'Assisted Dip', 'assist', ['chest'], ['triceps'],
+    ex('dip', 'Assisted Dip', 'assist', ['mid_chest'], ['triceps', 'front_delts'],
       { tip: 'Elbow sore? Swap it.' }),
-    ex('hop_stick', 'Lateral Hop and Stick', 'explosive', ['quads', 'glutes'], [], { uni: true }),
-    ex('step_up', 'Explosive Step-Up', 'explosive', ['quads', 'glutes'], [], { uni: true }),
+    ex('hop_stick', 'Lateral Hop and Stick', 'explosive', ['quads', 'glutes'], ['calves'], { uni: true }),
+    ex('step_up', 'Explosive Step-Up', 'explosive', ['quads', 'glutes'], ['calves'], { uni: true }),
     ex('bss', 'Bulgarian Split Squat', 'db', ['quads', 'glutes'], ['adductors'], { uni: true }),
-    ex('sl_rdl', 'Single-Leg DB Romanian Deadlift', 'db', ['hamstrings', 'glutes'], [], { uni: true }),
+    ex('sl_rdl', 'Single-Leg DB Romanian Deadlift', 'db', ['hamstrings', 'glutes'], ['lower_back'], { uni: true }),
     ex('sl_calf', 'Single-Leg Calf Raise', 'bw', ['calves'], [], { uni: true }),
-    ex('copenhagen', 'Copenhagen Plank', 'timed', ['adductors'], ['abs'], { uni: true }),
-    ex('hammer', 'DB Hammer Curl', 'db', ['biceps'], ['forearms']),
+    ex('copenhagen', 'Copenhagen Plank', 'timed', ['adductors'], ['obliques', 'abs'], { uni: true }),
+    ex('hammer', 'DB Hammer Curl', 'db', ['biceps', 'forearms'], []),
     ex('pushdown', 'Band Tricep Pushdown', 'band', ['triceps']),
     ex('rev_crunch', 'Reverse Crunch', 'bw', ['abs']),
-    ex('flat_press', 'Flat DB Press', 'db', ['chest'], ['triceps', 'front_delts']),
-    ex('row', 'Chest-Supported DB Row', 'db', ['back'], ['biceps', 'rear_delts']),
+    ex('flat_press', 'Flat DB Press', 'db', ['mid_chest'], ['triceps', 'front_delts', 'upper_chest']),
+    ex('row', 'Chest-Supported DB Row', 'db', ['upper_back', 'lats'], ['biceps', 'rear_delts']),
     ex('curl', 'DB Bicep Curl', 'db', ['biceps'], ['forearms']),
     ex('ham_curl', 'Band Hamstring Curl', 'band', ['hamstrings']),
     ex('bent_calf', 'Bent-Knee Calf Raise', 'bw', ['calves']),
     // Spare exercises for swaps (not scheduled).
-    ex('pushup', 'Push-Up', 'bw', ['chest'], ['triceps', 'front_delts']),
-    ex('decline_press', 'Decline DB Press', 'db', ['chest'], ['triceps']),
+    ex('pushup', 'Push-Up', 'bw', ['mid_chest'], ['triceps', 'front_delts']),
+    ex('decline_press', 'Decline DB Press', 'db', ['mid_chest'], ['triceps']),
     ex('oh_ext', 'DB Overhead Tricep Extension', 'db', ['triceps']),
-    ex('db_row', 'Single-Arm DB Row', 'db', ['back'], ['biceps', 'rear_delts'], { uni: true }),
+    ex('db_row', 'Single-Arm DB Row', 'db', ['lats', 'upper_back'], ['biceps', 'rear_delts'], { uni: true }),
   ];
 
   const sessions = [

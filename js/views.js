@@ -1,5 +1,5 @@
 // Progress, Body and Plan screens, plus the programme editor.
-import { MUSCLES, KINDS, TYPES } from './template.js';
+import { MUSCLES, GROUPS, KINDS, TYPES } from './template.js';
 import * as L from './logic.js';
 import { st, P, today, esc, dLong, dShort, num, inp } from './store.js';
 import { ic } from './icons.js';
@@ -44,16 +44,17 @@ function weekView() {
   let d = ui.week || t;
   if (d < p.start) d = p.start; if (d > p.end) d = p.end;
   const w = L.weekStats(S, d, t), wk = L.weekNo(p, d), ph = L.phaseFor(p, wk);
+  // Colour by main work; a muscle that only helped gets its own colour.
   const fill = m => {
-    const plan = w.planned[m] || 0, done = w.primary[m] || 0;
-    if (!plan) return done ? 'var(--accent)' : 'var(--body2)';
-    const r = done / plan;
-    return r >= 1 ? 'var(--ok)' : r >= 0.5 ? 'var(--accent)' : r > 0 ? 'var(--accent-dim)' : 'var(--heat0)';
+    const plan = w.mPlanned[m] || 0, done = w.mPrimary[m] || 0;
+    if (!plan && !done) return w.mSecondary[m] ? 'var(--helped)' : 'var(--body2)';
+    const r = plan ? done / plan : 1;
+    return r >= 1 ? 'var(--ok)' : r >= 0.5 ? 'var(--accent)' : r > 0 ? 'var(--accent-dim)' : w.mSecondary[m] ? 'var(--helped)' : 'var(--heat0)';
   };
-  const rows = Object.keys(MUSCLES).filter(m => w.planned[m] || w.primary[m] || w.secondary[m]).map(m => {
+  const rows = Object.keys(GROUPS).filter(m => w.planned[m] || w.primary[m] || w.secondary[m]).map(m => {
     const plan = w.planned[m] || 0, done = w.primary[m] || 0, sec = w.secondary[m] || 0;
     const pc = plan ? Math.min(100, done / plan * 100) : 0;
-    return `<div class="mrow"><span>${MUSCLES[m]}</span>
+    return `<div class="mrow"><span>${GROUPS[m]}</span>
       <div class="bar ${plan && done >= plan ? 'full' : ''}"><i style="width:${pc}%"></i></div>
       <b>${done}${plan ? `<small>/${plan}</small>` : ''}</b><em>${sec ? '+' + sec : ''}</em></div>`;
   }).join('');
@@ -69,7 +70,7 @@ function weekView() {
       ${tile(w.sessions.missed || '0', `${ic('x', 16)} Missed`, w.sessions.missed ? 'bad' : '')}
     </div>
     <section class="card box"><h2>${ic('body', 20)} Muscle heatmap</h2>${bodyMap(fill)}
-      <div class="legend"><span><i style="background:var(--heat0)"></i>Not yet</span><span><i style="background:var(--accent-dim)"></i>Started</span><span><i style="background:var(--accent)"></i>Half</span><span><i style="background:var(--ok)"></i>Done</span></div></section>
+      <div class="legend"><span><i style="background:var(--heat0)"></i>To do</span><span><i style="background:var(--accent-dim)"></i>Started</span><span><i style="background:var(--accent)"></i>Half</span><span><i style="background:var(--ok)"></i>Done</span><span><i style="background:var(--helped)"></i>Helped</span></div></section>
     <section class="card"><h2>${ic('chart', 20)} Sets by muscle</h2>
       <div class="mrow mhead"><span></span><span></span><b>Main</b><em>2nd</em></div>${rows || '<p class="empty">Nothing planned</p>'}</section>
     <div class="tiles t2">
@@ -98,9 +99,10 @@ const histList = (ex, h) => `<div class="hist">${[...h].reverse().map(x => `<div
 // Everything about one exercise so far: best, trend, every session, notes.
 export function exerciseDetail(id) {
   const p = P(), ex = p.exercises[id], q = ex && exStats(ex);
-  if (!q) return `<p class="empty">First time. Nothing logged yet.</p>`;
+  const hits = ex ? `<div class="hits">${ex.primary.map(m => `<span class="main">${MUSCLES[m] || m}</span>`).join('')}${ex.secondary.map(m => `<span>${MUSCLES[m] || m}</span>`).join('')}</div>` : '';
+  if (!q) return hits + `<p class="empty">First time. Nothing logged yet.</p>`;
   const n = q.h.length;
-  return `<div class="tiles t3 flat">${tile(L.setText(p, ex, q.best.set), `${ic('trophy', 16)} Best`, 'gold')}${tile(L.setText(p, ex, q.last), 'Last time')}${tile(n, n === 1 ? 'Session' : 'Sessions')}</div>
+  return hits + `<div class="tiles t3 flat">${tile(L.setText(p, ex, q.best.set), `${ic('trophy', 16)} Best`, 'gold')}${tile(L.setText(p, ex, q.last), 'Last time')}${tile(n, n === 1 ? 'Session' : 'Sessions')}</div>
     ${n > 1 ? lineChart([{ pts: q.pts, color: 'var(--accent)', dots: true, r: 4 }], { h: 110, labels: false }) : ''}
     ${histList(ex, q.h)}`;
 }
@@ -316,7 +318,7 @@ export function editorView() {
 
   if (e.t === 'volume') { const tv = L.templateVolume(p);
     return wrap('Weekly set targets', `<p class="muted">Main working sets per week at 100%. "Plan" is what your schedule gives right now.</p><div class="grid3 ghead"><span></span><span>Target</span><span>Plan</span></div>` +
-      Object.entries(MUSCLES).map(([m, l]) => `<div class="grid3"><b>${l}</b>${inp(`P.volumeTargets.${m}`, p.volumeTargets[m], { rr: 1 })}<span class="plan ${(tv[m] || 0) === (p.volumeTargets[m] || 0) ? 'ok' : 'off'}">${tv[m] || 0}</span></div>`).join('')); }
+      Object.entries(GROUPS).map(([m, l]) => `<div class="grid3"><b>${l}</b>${inp(`P.volumeTargets.${m}`, p.volumeTargets[m], { rr: 1 })}<span class="plan ${p.volumeTargets[m] == null ? '' : (tv[m] || 0) === p.volumeTargets[m] ? 'ok' : 'off'}">${tv[m] || 0}</span></div>`).join('')); }
 
   if (e.t === 'nutrition') { const n = p.nutrition, f = (k, l) => `<label class="f"><span>${l}</span>${inp(`P.nutrition.${k}`, n[k])}</label>`;
     return wrap('Food, sleep, steps', `<h2>Calories</h2>${DAYS.map((d, i) => `<label class="f"><span>${d}</span>${inp(`P.nutrition.cals.${i}`, n.cals[i], { rr: 1 })}</label>`).join('')}

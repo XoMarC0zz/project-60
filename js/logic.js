@@ -1,6 +1,8 @@
 // Pure logic: dates, the daily schedule, volume, progression, bests.
 // No DOM in here, so tests/logic.test.mjs can run it in Node.
 
+import { groupsOf } from './template.js';
+
 const pad = n => String(n).padStart(2, '0');
 export const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
@@ -221,7 +223,7 @@ export function setText(p, ex, s) {
 export function weekStats(state, date, today) {
   const p = activeProg(state), ws = weekStartFor(p, date);
   const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(ws, i));
-  const out = { ws, days, primary: {}, secondary: {}, planned: {},
+  const out = { ws, days, primary: {}, secondary: {}, planned: {}, mPlanned: {}, mPrimary: {}, mSecondary: {},
     explosive: { done: 0, planned: 0 }, sport: { done: 0, planned: 0, mins: 0 },
     sessions: { planned: 0, done: 0, rest: 0, missed: 0 }, sets: { done: 0, planned: 0 } };
   const pct = inProg(p, ws) ? phaseFor(p, weekNo(p, ws)).pct : 100;
@@ -240,7 +242,8 @@ export function weekStats(state, date, today) {
       const ex = p.exercises[it.ex]; if (!ex) continue;
       if (ex.type === 'explosive') { out.explosive.planned += it.sets; continue; }
       out.sets.planned += it.sets;
-      for (const m of ex.primary) add(out.planned, m, it.sets);
+      for (const g of groupsOf(ex.primary)) add(out.planned, g, it.sets);
+      for (const m of ex.primary) add(out.mPlanned, m, it.sets);
     }
   }
   for (const log of Object.values(state.logs)) {
@@ -252,8 +255,11 @@ export function weekStats(state, date, today) {
       if (!ex || !n) continue;
       if (ex.type === 'explosive') { out.explosive.done += n; continue; }
       out.sets.done += n;
-      for (const m of ex.primary) add(out.primary, m, n);
-      for (const m of ex.secondary) add(out.secondary, m, n);
+      const main = groupsOf(ex.primary);
+      for (const g of main) add(out.primary, g, n);
+      for (const g of groupsOf(ex.secondary)) if (!main.includes(g)) add(out.secondary, g, n);
+      for (const m of ex.primary) add(out.mPrimary, m, n);
+      for (const m of ex.secondary) add(out.mSecondary, m, n);
     }
   }
   return out;
@@ -267,7 +273,7 @@ export function templateVolume(p) {
     for (const it of ses.items || []) {
       const ex = p.exercises[it.ex];
       if (!ex || ex.type === 'explosive') continue;
-      for (const m of ex.primary) out[m] = (out[m] || 0) + it.sets;
+      for (const g of groupsOf(ex.primary)) out[g] = (out[g] || 0) + it.sets;
     }
   }
   return out;

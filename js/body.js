@@ -15,22 +15,29 @@ const pair = (cx, cy, rx, ry) =>
   `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/><ellipse cx="${160 - cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`;
 
 const FRONT = {
-  side_delts: pair(44, 66, 11, 12),
-  chest: '<rect x="57" y="60" width="21" height="25" rx="9"/><rect x="82" y="60" width="21" height="25" rx="9"/>',
-  biceps: pair(38, 96, 8, 17),
+  side_delts: pair(40, 67, 6.5, 12),
+  front_delts: pair(52, 63, 6.5, 9),
+  upper_chest: '<rect x="60" y="57" width="19" height="11" rx="5"/><rect x="81" y="57" width="19" height="11" rx="5"/>',
+  mid_chest: '<rect x="60" y="70" width="19" height="17" rx="7"/><rect x="81" y="70" width="19" height="17" rx="7"/>',
+  biceps: pair(37, 100, 8, 15),
   forearms: pair(31, 142, 6, 19),
-  abs: '<rect x="67" y="91" width="26" height="50" rx="9"/>',
+  abs: '<rect x="70" y="91" width="20" height="50" rx="8"/>',
+  obliques: pair(62, 114, 5, 19),
   quads: pair(62, 210, 11, 35),
   adductors: pair(76, 200, 4, 22),
   calves: pair(63, 286, 7, 24),
 };
 const BACK = {
-  rear_delts: pair(44, 66, 11, 12),
-  back: '<path d="M57 60 L103 60 L97 126 Q80 136 63 126 Z"/>',
-  triceps: pair(38, 96, 8, 17),
+  side_delts: pair(40, 67, 6.5, 12),
+  rear_delts: pair(52, 63, 6.5, 9),
+  traps: '<path d="M70 48 L90 48 L101 59 L80 74 L59 59 Z"/>',
+  upper_back: '<path d="M60 64 L80 78 L100 64 L100 88 L60 88 Z"/>',
+  lats: '<path d="M57 91 L78 91 L78 128 Q67 126 61 118 Z"/><path d="M103 91 L82 91 L82 128 Q93 126 99 118 Z"/>',
+  lower_back: '<rect x="68" y="131" width="24" height="13" rx="5"/>',
+  triceps: pair(37, 100, 8, 15),
   forearms: pair(31, 142, 6, 19),
-  glutes: pair(67, 160, 12, 13),
-  hamstrings: pair(64, 214, 11, 31),
+  glutes: pair(67, 162, 12, 13),
+  hamstrings: pair(64, 216, 11, 30),
   calves: pair(63, 282, 8, 25),
 };
 

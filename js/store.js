@@ -14,7 +14,7 @@ export const st = {
 };
 
 export const blank = () => ({
-  v: 1, programmes: [project60()], activeId: 'p60',
+  v: 2, programmes: [project60()], activeId: 'p60',
   logs: {}, moves: {}, extras: {}, daily: {}, measures: {}, photoIndex: {}, rest: {}, lastBackup: null,
 });
 

@@ -1,5 +1,5 @@
 // Project 60: Today, the session logger, sheets, the rest timer, and every tap.
-import { MUSCLES, KINDS } from './template.js';
+import { MUSCLES, KINDS, project60 } from './template.js';
 import * as L from './logic.js';
 import { kv, photos } from './db.js';
 import { st, P, today, save, flush, blank, esc, dLong, dShort, num, inp } from './store.js';
@@ -601,6 +601,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
 (async () => {
   st.S = S = (await kv.get('state').catch(() => null)) || blank();
   for (const k of ['logs', 'moves', 'extras', 'daily', 'measures', 'photoIndex', 'rest']) S[k] ||= {};
+  if ((S.v || 1) < 2) { // v2: finer muscles for the heatmap
+    const fresh = project60().exercises, old = { chest: 'mid_chest', back: 'lats' }, mp = a => [...new Set((a || []).map(m => old[m] || m))];
+    for (const pr of S.programmes) for (const e of Object.values(pr.exercises)) {
+      if (fresh[e.id]) { e.primary = [...fresh[e.id].primary]; e.secondary = [...fresh[e.id].secondary]; }
+      else { e.primary = mp(e.primary); e.secondary = mp(e.secondary); }
+    }
+    S.v = 2; save();
+  }
   ui.date = today();
   navigator.storage?.persist?.();
   render();
