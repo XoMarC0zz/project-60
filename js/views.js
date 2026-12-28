@@ -24,7 +24,7 @@ export function lineChart(series, { h = 150, unit = '', labels = true } = {}) {
   const guide = v => `<line x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="3 5"/><text x="${W - padR + 6}" y="${Y(v) + 4}" fill="var(--mute)" font-size="12">${num(v)}${unit}</text>`;
   const body = series.map(s => {
     const line = s.line === false || s.pts.length < 2 ? '' :
-      `<polyline fill="none" stroke="${s.color}" stroke-width="${s.width || 3}" stroke-linejoin="round" stroke-linecap="round" points="${s.pts.map(p => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ')}"/>`;
+      `<polyline pathLength="1" fill="none" stroke="${s.color}" stroke-width="${s.width || 3}" stroke-linejoin="round" stroke-linecap="round" points="${s.pts.map(p => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ')}"/>`;
     const dots = s.dots ? s.pts.map(p => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${s.r || 3}" fill="${s.dotColor || s.color}"/>`).join('') : '';
     return line + dots;
   }).join('');
@@ -64,19 +64,19 @@ function weekView() {
       <div><b>Week ${wk}</b><span>${dShort(w.ws)} – ${dShort(w.days[6])} · ${ph.label || ph.pct + '% volume'}</span></div>
       <button class="ib" data-a="week" data-n="7" aria-label="Next week">${ic('right')}</button></div>
     <div class="tiles t3">
-      ${tile(`${w.sessions.done}<small>/${w.sessions.planned - w.sessions.rest}</small>`, 'Sessions')}
-      ${tile(`${w.sets.done}<small>/${w.sets.planned}</small>`, 'Working sets')}
-      ${tile(w.sessions.missed || '0', 'Missed', w.sessions.missed ? 'bad' : '')}
+      ${tile(`${w.sessions.done}<small>/${w.sessions.planned - w.sessions.rest}</small>`, `${ic('check', 16)} Sessions`)}
+      ${tile(`${w.sets.done}<small>/${w.sets.planned}</small>`, `${ic('dumbbell', 16)} Sets`)}
+      ${tile(w.sessions.missed || '0', `${ic('x', 16)} Missed`, w.sessions.missed ? 'bad' : '')}
     </div>
-    <section class="card"><h2>Muscle heatmap</h2>${bodyMap(fill)}
+    <section class="card box"><h2>${ic('body', 20)} Muscle heatmap</h2>${bodyMap(fill)}
       <div class="legend"><span><i style="background:var(--heat0)"></i>Not yet</span><span><i style="background:var(--accent-dim)"></i>Started</span><span><i style="background:var(--accent)"></i>Half</span><span><i style="background:var(--ok)"></i>Done</span></div></section>
-    <section class="card"><h2>Sets by muscle</h2>
+    <section class="card"><h2>${ic('chart', 20)} Sets by muscle</h2>
       <div class="mrow mhead"><span></span><span></span><b>Main</b><em>2nd</em></div>${rows || '<p class="empty">Nothing planned</p>'}</section>
     <div class="tiles t2">
       ${tile(`${w.explosive.done}<small>/${w.explosive.planned}</small>`, `${ic('bolt', 16)} Explosive sets`)}
       ${tile(`${w.sport.done}<small>/${w.sport.planned}</small>`, `${ic('ball', 16)} Sport · ${w.sport.mins} min`)}
     </div>
-    <section class="card"><h2>Week review</h2><div class="tiles t3 flat">
+    <section class="card"><h2>${ic('today', 20)} Week review</h2><div class="tiles t3">
       ${tile(wAvg ? num(wAvg) : '–', '7-day weight')}
       ${tile(wAvg && wPrev ? (wAvg - wPrev > 0 ? '+' : '') + num(wAvg - wPrev, 2) : '–', 'vs last week')}
       ${tile(waist ? num(waist) : '–', 'Waist cm')}
@@ -109,7 +109,7 @@ function strengthView() {
   const { ui } = st, p = P();
   const cards = Object.values(p.exercises).map(ex => {
     const q = ex.type !== 'explosive' && exStats(ex); if (!q) return '';
-    return `<section class="card excard"><button class="exhead" data-a="exOpen" data-id="${ex.id}">
+    return `<section class="card box excard"><button class="exhead" data-a="exOpen" data-id="${ex.id}">
         <div><h2>${esc(ex.name)}</h2><p class="muted">${L.setText(p, ex, q.first)} ${ic('right', 14)} <b>${L.setText(p, ex, q.last)}</b></p></div>
         <span class="pb">${ic('trophy', 16)} ${L.setText(p, ex, q.best.set)}</span></button>
       ${lineChart([{ pts: q.pts, color: 'var(--accent)', dots: true, r: 3.5 }], { h: 70, labels: false })}
@@ -134,7 +134,7 @@ function goalsView() {
   };
   const day = Math.min(Math.max(L.dayNo(p, t), 0), L.totalDays(p));
   return `<div class="tiles t2">${tile(`${day}<small>/${L.totalDays(p)}</small>`, 'Day')}${tile(a.pct == null ? '–' : a.pct + '%', `Sessions done · ${a.rest} rest`)}</div>
-    <section class="card"><h2>Day 60 aims</h2><p class="muted">Aims, not promises. Edit them in Plan.</p>
+    <section class="card"><h2>${ic('trophy', 20)} Day 60 aims</h2><p class="muted">Aims, not promises. Edit them in Plan.</p>
     ${p.goals.map((g, i) => { const now = g.auto && auto[g.auto]?.(); return `<div class="goal ${g.done ? 'done' : ''}">
       <button class="tick ${g.done ? 'on' : ''}" data-a="goalDone" data-i="${i}" aria-label="Mark reached">${ic('check', 18)}</button>
       <div><b>${esc(g.label)}</b><span>${esc(g.target)}</span></div>${now ? `<em>${now}</em>` : ''}</div>`; }).join('')}</section>`;
@@ -159,11 +159,11 @@ function weightView() {
   const tone = rate == null ? '' : rate > n.lossMax + 0.15 ? 'bad' : rate < n.lossMin - 0.15 ? 'warn' : 'good';
   const word = { bad: 'Dropping fast. Eat a bit more.', warn: 'Slower than planned.', good: 'On track.', '': 'Weigh in each morning.' }[tone];
   const field = (k, label, icon, dp) => tile(num(L.avg7(S, k, t), dp), `${ic(icon, 16)} ${label}`);
-  return `<div class="tiles t2">${tile(now ? num(now) : '–', '7-day average kg')}${tile(rate == null ? '–' : (rate > 0 ? '−' : '+') + num(Math.abs(rate), 2), 'kg this week', tone)}</div>
-    <section class="card"><h2>Weight</h2><p class="muted">${word} Aim: ${n.lossMin}–${n.lossMax} kg down a week.</p>
+  return `<div class="tiles t2">${tile(now ? num(now) : '–', `${ic('scale', 16)} 7-day average kg`)}${tile(rate == null ? '–' : (rate > 0 ? '−' : '+') + num(Math.abs(rate), 2), 'kg this week', tone)}</div>
+    <section class="card box"><h2>${ic('scale', 20)} Weight</h2><p class="muted">${word} Aim: ${n.lossMin}–${n.lossMax} kg down a week.</p>
       ${lineChart([{ pts: raw, color: 'var(--mute)', dots: true, line: false, r: 3 }, { pts: avg, color: 'var(--accent)', width: 3.5 }], { h: 180 })}
       <div class="legend"><span><i style="background:var(--mute)"></i>Each morning</span><span><i style="background:var(--accent)"></i>7-day average</span></div></section>
-    <section class="card"><h2>Last 7 days</h2><div class="tiles t3 flat">
+    <section class="card"><h2>${ic('today', 20)} Last 7 days</h2><div class="tiles t3">
       ${field('sleep', 'Sleep h', 'bed')}${field('energy', 'Energy', 'bolt')}${field('motivation', 'Drive', 'flame')}
       ${field('soreness', 'Soreness', 'heart')}${field('cals', 'kcal', 'flame', 0)}${field('protein', 'Protein', 'arm', 0)}
     </div></section>`;
@@ -177,7 +177,7 @@ function measuresView() {
   return `<section class="card"><h2>${ic('ruler', 20)} Today's tape, cm</h2>
       <p class="muted">Waist every week. Chest, arm and thigh every two weeks.</p>
       <div class="tape">${Object.entries(TAPE).map(([k, label]) => `<label><span>${label}</span>${inp(`S.measures.${t}.${k}`, cur[k], { rr: 1, label })}</label>`).join('')}</div></section>
-    <section class="card"><h2>History</h2>${dates.length ? `<table class="tbl"><tr><th></th>${Object.values(TAPE).map(l => `<th>${l}</th>`).join('')}</tr>
+    <section class="card"><h2>${ic('plan', 20)} History</h2>${dates.length ? `<table class="tbl"><tr><th></th>${Object.values(TAPE).map(l => `<th>${l}</th>`).join('')}</tr>
       ${[...dates].reverse().map(d => `<tr><td>${dShort(d)}</td>${Object.keys(TAPE).map(k => { const v = S.measures[d][k], f = first(k);
         return `<td>${v == null ? '' : `<b>${num(v)}</b>${f != null && v !== f ? `<small class="${v < f ? 'dn' : 'up'}">${v - f > 0 ? '+' : ''}${num(v - f)}</small>` : ''}`}</td>`; }).join('')}</tr>`).join('')}</table>`
       : '<p class="empty">No measurements yet</p>'}</section>`;
@@ -263,11 +263,11 @@ function moreView() {
   return `<section class="card"><h2>${ic('download', 20)} Backup</h2>
       <p class="muted">Everything lives on this phone. Save a backup file now and then, in case the phone is lost or replaced.${S.lastBackup ? ` Last backup ${dLong(S.lastBackup)}.` : ' No backup yet.'}</p>
       <div class="rowbtns"><button class="btn primary" data-a="export">Save backup</button><label class="btn">Restore<input type="file" accept="application/json,.json" data-import hidden></label></div></section>
-    <section class="card"><h2>Programmes</h2>
+    <section class="card"><h2>${ic('plan', 20)} Programmes</h2>
       <div class="chips">${S.programmes.map(x => `<button class="chip ${x.id === S.activeId ? 'on' : ''}" data-a="switchProg" data-id="${x.id}">${esc(x.name)}<small>${dShort(x.start)}</small></button>`).join('')}</div>
       <p class="muted">The next block starts as a copy of this one, the day after it ends. Your history carries over.</p>
       <button class="btn" data-a="newProg">${ic('plus', 18)} Start a new block</button></section>
-    <section class="card"><h2>Start again</h2><p class="muted">Wipes every log, photo and change on this phone.</p>
+    <section class="card"><h2>${ic('trash', 20)} Start again</h2><p class="muted">Wipes every log, photo and change on this phone.</p>
       <button class="btn danger" data-a="ask" data-text="Wipe everything on this phone?" data-do="resetAll">Wipe everything</button></section>`;
 }
 

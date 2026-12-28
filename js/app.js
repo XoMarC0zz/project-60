@@ -76,7 +76,7 @@ const SLOT = { am: ['sun', 'Morning'], pm: ['moon', 'Evening'] };
 
 function ring(p, d) {
   const total = L.totalDays(p), n = Math.min(Math.max(L.dayNo(p, d), 0), total), c = 2 * Math.PI * 19;
-  return `<div class="ring" aria-label="Day ${n} of ${total}"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" stroke="var(--card2)"/><circle cx="23" cy="23" r="19" stroke="var(--accent)" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - n / total)}" transform="rotate(-90 23 23)"/></svg><b>${n}</b></div>`;
+  return `<div class="ring" aria-label="Day ${n} of ${total}"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" stroke="var(--card2)"/><circle cx="23" cy="23" r="19" stroke="var(--accent)" style="--c:${c}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - n / total)}" transform="rotate(-90 23 23)"/></svg><b>${n}</b></div>`;
 }
 
 function strip(d, t) {
@@ -88,55 +88,61 @@ function strip(d, t) {
     <button class="ib" data-a="day" data-n="7" aria-label="Next week">${ic('right', 18)}</button></div>`;
 }
 
-function sessionCard(inst, t) {
+const TODO = ['planned', 'active', 'missed'];
+function sesInfo(inst, t) {
   const p = P(), ses = p.sessions[inst.sessionId], log = S.logs[inst.key], stt = L.statusOf(S, inst, t);
-  if (!ses) return '';
-  const kind = KINDS[ses.kind] || KINDS.upper, slot = SLOT[inst.slot] || SLOT.pm;
   const pct = L.inProg(p, inst.date) ? L.phaseFor(p, L.weekNo(p, inst.date)).pct : 100;
   const items = log?.items?.length ? log.items : L.plannedItems(p, ses, pct);
-  const head = (sub, right = '') => `<div class="ses-h"><span class="kind" style="--k:${kind.color}">${ic(kind.icon)}</span>
-    <div><h2>${esc(stt === 'alt' ? log.alt?.name || ses.name : ses.name)}</h2><p>${ic(slot[0], 14)} ${slot[1]}${inst.moved ? ` · moved from ${dShort(inst.orig)}` : ''}${sub ? ' · ' + sub : ''}</p></div>
-    ${right}<button class="ib" data-a="menu" data-key="${inst.key}" aria-label="More">${ic('dots')}</button></div>`;
-  if (stt === 'skipped') return `<article class="ses quiet">${head('rest instead', `<span class="badge">${ic('rest', 16)} Rest</span>`)}</article>`;
-  if (stt === 'alt') return `<article class="ses done">${head(`${log.alt?.mins || 0} min${log.alt?.rpe ? ` · effort ${log.alt.rpe}` : ''}`, `<span class="badge ok">${ic('check', 16)}</span>`)}</article>`;
-  if (ses.kind === 'sport') {
-    if (stt === 'done') return `<article class="ses done" data-a="open" data-key="${inst.key}">${head(`${log.sport.mins} min${log.sport.rpe ? ` · effort ${log.sport.rpe}` : ''}`, `<span class="badge ok">${ic('check', 16)}</span>`)}</article>`;
-    return `<article class="ses ${stt}">${head(ses.rpe ? `effort ${ses.rpe}` : '')}<button class="btn primary big" data-a="open" data-key="${inst.key}">Log it</button></article>`;
-  }
-  const dn = log ? L.doneSets(log) : 0, all = items.reduce((n, it) => n + (it.sets.length ?? it.sets), 0);
-  if (stt === 'done') {
-    const mins = log.end && log.start ? Math.max(1, Math.round((log.end - log.start) / 60000)) : null;
-    return `<article class="ses done" data-a="open" data-key="${inst.key}">${head(`${dn}/${all} sets${mins && mins < 240 ? ` · ${mins} min` : ''}`, `<span class="badge ok">${ic('check', 16)}</span>`)}</article>`;
-  }
-  return `<article class="ses ${stt}">${head(`${all} sets${pct !== 100 ? ` · ${pct}%` : ''}`)}
+  return { p, ses, log, stt, pct, items, sport: ses.kind === 'sport', dn: log ? L.doneSets(log) : 0,
+    all: items.reduce((n, it) => n + (it.sets.length ?? it.sets), 0), kind: KINDS[ses.kind] || KINDS.upper, slot: SLOT[inst.slot] || SLOT.pm };
+}
+const dots = key => `<button class="ib" data-a="menu" data-key="${key}" aria-label="More">${ic('dots')}</button>`;
+
+// The one thing to do now: big, coloured by session type, one button.
+function hero(inst, t) {
+  const q = sesInfo(inst, t), { p, ses } = q;
+  const label = q.stt === 'active' ? `Carry on · ${q.dn}/${q.all}` : q.stt === 'missed' ? 'Log it now' : q.sport ? 'Log it' : 'Start';
+  const meta = q.sport ? [`${ses.mins || 60} min`, ses.rpe ? `effort ${ses.rpe}` : ''] : [`${q.all} sets`];
+  return `<article class="hero" style="--k:${q.kind.color}">
+    <div class="hero-h"><span class="kind lg">${ic(q.kind.icon, 32)}</span>
+      <div><h2>${esc(ses.name)}</h2><p>${ic(q.slot[0], 15)} ${q.slot[1]}${inst.moved ? ` · from ${dShort(inst.orig)}` : ''} · ${meta.filter(Boolean).join(' · ')}</p></div>${dots(inst.key)}</div>
     ${ses.note ? `<p class="note">${esc(ses.note)}</p>` : ''}
-    <ul class="ses-l">${items.map(it => { const ex = p.exercises[it.ex], n = it.sets.length ?? it.sets;
-      return `<li><span>${esc(ex?.name || '?')}</span><b>${n} × ${it.min === it.max ? it.min : `${it.min}–${it.max}`}${ex?.type === 'timed' ? 's' : ''}</b></li>`; }).join('')}</ul>
-    <button class="btn primary big" data-a="open" data-key="${inst.key}">${stt === 'active' ? `Carry on · ${dn}/${all}` : stt === 'missed' ? 'Log it now' : 'Start'}</button></article>`;
+    ${q.sport ? '' : `<ul class="ses-l">${q.items.map(it => { const ex = p.exercises[it.ex], n = it.sets.length ?? it.sets;
+      return `<li><span>${esc(ex?.name || '?')}</span><b>${n} × ${it.min === it.max ? it.min : `${it.min}–${it.max}`}${ex?.type === 'timed' ? 's' : ''}</b></li>`; }).join('')}</ul>`}
+    <button class="btn go" data-a="open" data-key="${inst.key}">${ic('play', 22)} ${label}</button></article>`;
+}
+
+// Everything else today: one slim line each.
+function sesRow(inst, t) {
+  const q = sesInfo(inst, t), { ses, log, stt } = q;
+  const mins = log?.end && log?.start ? Math.round((log.end - log.start) / 60000) : 0;
+  const sub = stt === 'skipped' ? 'Rest instead' : stt === 'alt' ? `${log.alt?.mins || 0} min${log.alt?.rpe ? ` · effort ${log.alt.rpe}` : ''}`
+    : stt === 'done' ? (q.sport ? `${log.sport.mins} min${log.sport.rpe ? ` · effort ${log.sport.rpe}` : ''}` : `${q.dn}/${q.all} sets${mins > 0 && mins < 240 ? ` · ${mins} min` : ''}`)
+    : q.sport ? `${ses.mins || 60} min` : `${q.all} sets`;
+  const end = stt === 'done' || stt === 'alt' ? `<span class="badge ok">${ic('check', 16)}</span>` : stt === 'skipped' ? `<span class="badge">${ic('rest', 16)}</span>`
+    : `<button class="pill" data-a="open" data-key="${inst.key}">${stt === 'active' ? 'Carry on' : stt === 'missed' ? 'Log' : 'Start'}</button>`;
+  return `<div class="srow ${stt}" ${stt === 'done' ? `data-a="open" data-key="${inst.key}"` : ''} style="--k:${q.kind.color}"><span class="kind">${ic(q.kind.icon)}</span>
+    <div><b>${esc(stt === 'alt' ? log.alt?.name || ses.name : ses.name)}</b><span>${ic(q.slot[0], 14)} ${q.slot[1]} · ${sub}</span></div>${end}${dots(inst.key)}</div>`;
 }
 
 function reviewCard(p, d) {
   if (!L.inProg(p, d)) return '';
   const wk = L.weekNo(p, d), ph = L.phaseFor(p, wk);
   if (!ph.review || ph.checked) return '';
-  const ws = L.weekStartFor(p, d), y = L.addDays(ws, -1), v = k => num(L.avg7(S, k, y));
-  return `<section class="card review"><h2>${ic('heart', 20)} Week ${wk}: how recovered are you?</h2>
-    <div class="tiles t3 flat"><div class="tile"><b>${v('energy')}</b><span>Energy</span></div><div class="tile"><b>${v('soreness')}</b><span>Soreness</span></div><div class="tile"><b>${v('sleep')}</b><span>Sleep h</span></div></div>
+  const y = L.addDays(L.weekStartFor(p, d), -1), v = k => num(L.avg7(S, k, y));
+  return `<section class="review"><h2>${ic('heart', 22)} Week ${wk}. How recovered are you?</h2>
+    <p class="stats">${ic('bolt', 16)} Energy <b>${v('energy')}</b> ${ic('heart', 16)} Soreness <b>${v('soreness')}</b> ${ic('bed', 16)} Sleep <b>${v('sleep')}h</b></p>
     <div class="chips"><button class="chip on" data-a="review" data-v="100">Fresh · full week</button><button class="chip" data-a="review" data-v="75">Bit tired · 75%</button><button class="chip" data-a="review" data-v="70">Tired · 70%</button><button class="chip" data-a="review" data-v="60">Worn out · 60%</button></div></section>`;
 }
 
-function dueCards(p, d) {
+function dueRows(p, d) {
   if (!L.inProg(p, d)) return '';
   const n = L.dayNo(p, d); let out = '';
-  if (p.photoDays.includes(n)) {
-    const got = p.poses.filter(x => S.photoIndex[`${d}|${x}`]).length;
-    out += `<button class="due ${got === p.poses.length ? 'ok' : ''}" data-a="duePhotos" data-v="${d}"><span class="kind" style="--k:#ff7ab6">${ic('camera')}</span><div><b>Photo day ${n}</b><span>${got}/${p.poses.length} poses</span></div>${ic('right', 18)}</button>`;
-  }
-  if ((n - 1) % 7 === 0) {
-    const m = S.measures[d] || {}, two = (n - 1) % 14 === 0, need = two ? ['waist', 'chest', 'arm', 'thigh'] : ['waist'];
-    const got = need.filter(k => m[k] != null).length;
-    out += `<button class="due ${got === need.length ? 'ok' : ''}" data-a="dueTape"><span class="kind" style="--k:#5fd4d6">${ic('ruler')}</span><div><b>Tape measure</b><span>${two ? 'Waist, chest, arm, thigh' : 'Waist'} · ${got}/${need.length}</span></div>${ic('right', 18)}</button>`;
-  }
+  const row = (a, v, color, icon, title, sub, ok) => `<button class="srow due ${ok ? 'done' : ''}" data-a="${a}" data-v="${v}" style="--k:${color}"><span class="kind">${ic(icon)}</span><div><b>${title}</b><span>${sub}</span></div>${ok ? `<span class="badge ok">${ic('check', 16)}</span>` : ic('right', 18)}</button>`;
+  if (p.photoDays.includes(n)) { const got = p.poses.filter(x => S.photoIndex[`${d}|${x}`]).length;
+    out += row('duePhotos', d, '#ff7ab6', 'camera', `Photo day ${n}`, `${got}/${p.poses.length} poses`, got === p.poses.length); }
+  if ((n - 1) % 7 === 0) { const m = S.measures[d] || {}, two = (n - 1) % 14 === 0, need = two ? ['waist', 'chest', 'arm', 'thigh'] : ['waist'], got = need.filter(k => m[k] != null).length;
+    out += row('dueTape', '', '#5fd4d6', 'ruler', 'Tape measure', two ? 'Waist, chest, arm, thigh' : 'Waist', got === need.length); }
   return out;
 }
 
@@ -150,29 +156,34 @@ function todayView() {
   const p = P(), d = ui.date, t = today(), insts = L.instances(S, d), day = S.daily[d] || {}, n = p.nutrition;
   instMap = Object.fromEntries(insts.map(i => [i.key, i]));
   const inP = L.inProg(p, d), wk = inP ? L.weekNo(p, d) : 0, ph = inP ? L.phaseFor(p, wk) : null;
-  const sub = d === t ? 'Today' : d === L.addDays(t, 1) ? 'Tomorrow' : d === L.addDays(t, -1) ? 'Yesterday' : '';
-  const cals = n.cals[L.dow(d)], carbs = Math.round((cals - n.protein * 4 - n.fat * 9) / 4);
-  const sportDay = insts.some(i => p.sessions[i.sessionId]?.kind === 'sport');
-  const open = insts.some(i => ['planned', 'active', 'missed'].includes(L.statusOf(S, i, t)));
-  const box = (k, label, icon, target, ph2) => `<label class="fbox"><span>${ic(icon, 16)} ${label}</span>${inp(`S.daily.${d}.${k}`, day[k], { ph: ph2 || '–', label })}<small>${target}</small></label>`;
-  let pre = '';
-  if (d < p.start) pre = `<section class="card hero"><h2>${esc(p.name)} starts ${dLong(p.start)}</h2><p class="muted">${L.diffDays(t, p.start) > 0 ? `${L.diffDays(t, p.start)} days to go. ` : ''}You can try a session now with the + button.</p><button class="btn primary" data-a="goto" data-v="${p.start}">See day 1</button></section>`;
-  else if (d > p.end) pre = `<section class="card hero"><h2>${esc(p.name)} is finished</h2><p class="muted">Start the next block from Plan, More.</p></section>`;
+  const when = d === t ? 'Today' : d === L.addDays(t, 1) ? 'Tomorrow' : d === L.addDays(t, -1) ? 'Yesterday' : '';
+  const stOf = i => L.statusOf(S, i, t), todo = insts.filter(i => TODO.includes(stOf(i)));
+  // What is most likely wanted right now: a session already under way, else the
+  // one for this half of the day, else the next one not yet done.
+  const half = new Date().getHours() < 13 ? 'am' : 'pm';
+  const next = todo.find(i => stOf(i) === 'active') || (d === t && todo.find(i => i.slot === half)) || todo[0];
+  const rest = insts.filter(i => i !== next);
+  let top = '';
+  if (d < p.start && !insts.length) top = `<section class="state"><span class="kind lg" style="--k:var(--accent)">${ic('today', 32)}</span><h2>${esc(p.name)} starts ${dLong(p.start)}</h2><p>${L.diffDays(t, p.start) > 0 ? `${L.diffDays(t, p.start)} days to go` : ''}</p><button class="btn go" data-a="goto" data-v="${p.start}">${ic('right', 20)} See day 1</button></section>`;
+  else if (d > p.end && !insts.length) top = `<section class="state"><span class="kind lg" style="--k:var(--ok)">${ic('trophy', 32)}</span><h2>${esc(p.name)} is finished</h2><p>Start the next block from Plan, More</p></section>`;
+  else if (next) top = hero(next, t);
+  else if (insts.length) { const tm = L.instances(S, L.addDays(d, 1))[0], ts = tm && p.sessions[tm.sessionId];
+    top = `<section class="state"><span class="kind lg pop" style="--k:var(--ok)">${ic('check', 34)}</span><h2>Done for the day</h2><p>${ts ? `Next: ${esc(ts.name)}` : 'Rest up'}</p></section>`; }
+  else if (inP) top = `<section class="state"><span class="kind lg" style="--k:var(--mute)">${ic('rest', 32)}</span><h2>Rest day</h2><p>Walk, eat, sleep</p></section>`;
 
-  return `<header class="top"><div><h1>${dLong(d)}</h1><p>${[sub, ph ? `Week ${wk}` : '', ph ? (ph.label || `${ph.pct}%`) : ''].filter(Boolean).join(' · ')}${d !== t ? ` <button class="link" data-a="goto" data-v="${t}">Back to today</button>` : ''}</p></div>${ring(p, d)}</header>
-  <main id="view">${strip(d, t)}${pre}${reviewCard(p, d)}
-    ${insts.map(i => sessionCard(i, t)).join('')}
-    ${inP && !insts.length ? `<section class="card restday">${ic('rest', 28)}<div><h2>Rest day</h2><p class="muted">Walk, eat, sleep.</p></div></section>` : ''}
-    <div class="rowbtns quiet"><button class="btn sm" data-a="addSes">${ic('plus', 16)} Add session</button>${open ? `<button class="btn sm" data-a="restDay">${ic('rest', 16)} Rest today instead</button>` : ''}</div>
-    ${dueCards(p, d)}
-    <section class="card"><h2>Check-in</h2>
-      <div class="fgrid">${box('weight', 'Weight kg', 'scale', 'on waking')}${box('sleep', 'Sleep h', 'bed', `aim ${n.sleepMin}–${n.sleepMax}`)}</div>
-      ${meter(d, 'energy', 'Energy', 'bolt')}${meter(d, 'motivation', 'Drive', 'flame')}${meter(d, 'soreness', 'Soreness', 'heart')}</section>
-    <section class="card"><h2>Fuel</h2>
-      <div class="fgrid">${box('cals', 'Calories', 'flame', `aim ${cals}`)}${box('protein', 'Protein g', 'arm', `aim ${n.protein}`)}
-        ${box('steps', 'Steps', 'steps', sportDay ? 'sport day' : `aim ${n.stepsMin / 1000}–${n.stepsMax / 1000}k`)}
-        <button class="fbox tog ${day.creatine ? 'on' : ''}" data-a="creatine"><span>${ic('spark', 16)} Creatine</span><b>${day.creatine ? ic('check', 26) : '5g'}</b><small>optional</small></button></div>
-      <p class="macro"><span>Carbs <b>~${carbs}g</b></span><span>Fat <b>~${n.fat}g</b></span><span>Fibre <b>${n.fibreMin}–${n.fibreMax}g</b></span></p></section>
+  const cals = n.cals[L.dow(d)];
+  const feel = ['energy', 'motivation', 'soreness'].filter(k => day[k] != null).length;
+  const quick = (k, icon, label, val, done, color) => `<button class="q ${done ? 'done' : ''}" data-a="logSheet" data-k="${k}" style="--k:${color}"><span class="kind">${ic(icon, 24)}${done ? `<i>${ic('check', 12)}</i>` : ''}</span><b>${val}</b><span>${label}</span></button>`;
+  return `<header class="top"><div><h1>${dLong(d)}</h1><p>${[when, ph ? `Week ${wk}` : '', ph ? (ph.label || `${ph.pct}%`) : ''].filter(Boolean).join(' · ')}${d !== t ? ` <button class="link" data-a="goto" data-v="${t}">Back to today</button>` : ''}</p></div>${ring(p, d)}</header>
+  <main id="view">${strip(d, t)}${reviewCard(p, d)}${top}
+    ${rest.length || dueRows(p, d) ? `<div class="rows">${rest.map(i => sesRow(i, t)).join('')}${dueRows(p, d)}</div>` : ''}
+    <div class="quick">
+      ${quick('weight', 'scale', 'Weight', day.weight != null ? num(day.weight) : '–', day.weight != null, '#4c9dff')}
+      ${quick('sleep', 'bed', 'Sleep', day.sleep != null ? num(day.sleep) + 'h' : '–', day.sleep != null, '#b58cff')}
+      ${quick('feel', 'bolt', 'Feel', day.energy != null ? day.energy : '–', feel === 3, '#ffb648')}
+      ${quick('fuel', 'flame', 'Fuel', day.cals != null ? day.cals : '–', day.cals != null && day.protein != null, '#ff7a59')}
+    </div>
+    <div class="links"><button data-a="addSes">${ic('plus', 16)} Add session</button>${todo.length ? `<button data-a="restDay">${ic('rest', 16)} Rest today instead</button>` : ''}</div>
   </main>`;
 }
 
@@ -196,7 +207,7 @@ function exerciseCard(log, item, i) {
     if (ex.type === 'explosive') { const q = Q[set.q || 2]; load = `<button class="cell q ${q[1]}" data-a="q" data-i="${i}" data-s="${s}">${q[0]}</button>`; }
     const reps = ex.uni ? cell(s, 'l', `<small>L</small>${set.l}`) + cell(s, 'r', `<small>R</small>${set.r}`) : cell(s, 'reps', set.reps);
     return `<div class="row ${ex.uni ? 'uni' : ''} ${set.done ? 'done' : ''}"><span class="n">${s + 1}</span><span class="prev">${prev ? L.setText(p, ex, prev) : '–'}</span>${load}${reps}
-      <button class="tick ${set.done ? 'on' : ''}" data-a="tick" data-i="${i}" data-s="${s}" aria-label="Set ${s + 1} done">${ic('check', 22)}</button></div>`;
+      <button class="tick ${set.done ? 'on' : ''} ${ui.pop === `${i}-${s}` ? 'pop' : ''}" data-a="tick" data-i="${i}" data-s="${s}" aria-label="Set ${s + 1} done">${ic('check', 22)}</button></div>`;
   }).join('');
   return `<section class="card ex"><div class="ex-h"><button class="exname" data-a="exInfo" data-id="${ex.id}"><h2>${esc(ex.name)} ${ic('chart', 18)}</h2><p>${item.sets.length} × ${range}${last ? ` · last ${dShort(last.date)}` : ''}</p></button>
       <button class="restchip" data-a="restPick" data-i="${i}" aria-label="Rest time">${ic('timer', 18)}${fmtRest(item.rest)}</button>
@@ -253,6 +264,19 @@ function sheetHtml() {
       <button class="btn primary big" data-a="closeSheet">Done</button>`, sub);
   }
 
+  if (sh.t === 'log') {
+    const d = ui.date, day = S.daily[d] || {}, n = p.nutrition, done = `<button class="btn primary big" data-a="closeSheet">Done</button>`;
+    const step = (k, by, unit) => `<div class="stepper typed"><button data-a="dayStep" data-k="${k}" data-n="${-by}" aria-label="Less">${ic('minus', 28)}</button><div>${inp(`S.daily.${d}.${k}`, day[k], { ph: '–', label: k })}<em>${unit}</em></div><button data-a="dayStep" data-k="${k}" data-n="${by}" aria-label="More">${ic('plus', 28)}</button></div>`;
+    if (sh.k === 'weight') return wrap('Morning weight', step('weight', 0.1, 'kg') + done, 'On waking, before food');
+    if (sh.k === 'sleep') return wrap('Sleep', step('sleep', 0.5, 'hours') + done, `Aim for ${n.sleepMin}–${n.sleepMax} hours`);
+    if (sh.k === 'feel') return wrap('How do you feel?', meter(d, 'energy', 'Energy', 'bolt') + meter(d, 'motivation', 'Drive', 'flame') + meter(d, 'soreness', 'Soreness', 'heart') + done);
+    const cals = n.cals[L.dow(d)], carbs = Math.round((cals - n.protein * 4 - n.fat * 9) / 4);
+    const sport = L.instances(S, d).some(i => p.sessions[i.sessionId]?.kind === 'sport');
+    const row = (k, icon, label, aim) => `<label class="frow">${ic(icon, 22)}<span>${label}<small>${aim}</small></span>${inp(`S.daily.${d}.${k}`, day[k], { ph: '–', label })}</label>`;
+    return wrap('Fuel', row('cals', 'flame', 'Calories', `aim ${cals}`) + row('protein', 'arm', 'Protein g', `aim ${n.protein}`) + row('steps', 'steps', 'Steps', sport ? 'sport day' : `aim ${n.stepsMin / 1000}–${n.stepsMax / 1000}k`) +
+      `<button class="frow tog ${day.creatine ? 'on' : ''}" data-a="creatine">${ic('spark', 22)}<span>Creatine 5g<small>optional</small></span><b>${ic('check', 22)}</b></button>
+      <p class="macro"><span>Carbs <b>~${carbs}g</b></span><span>Fat <b>~${n.fat}g</b></span><span>Fibre <b>${n.fibreMin}–${n.fibreMax}g</b></span></p>` + done);
+  }
   if (sh.t === 'rest') {
     const item = S.logs[ui.open].items[sh.i], ex = p.exercises[item.ex];
     return wrap('Rest time', `<div class="chips big">${[30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300].map(v => `<button class="chip ${item.rest === v ? 'on' : ''}" data-a="restSet" data-v="${v}">${fmtRest(v)}</button>`).join('')}</div>
@@ -297,6 +321,22 @@ function sheetHtml() {
   return '';
 }
 
+// Numbers roll up when a screen first appears.
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function countUp(root) {
+  if (calm.matches) return;
+  root.querySelectorAll('.tile b, .q b, .ring b').forEach(b => {
+    const node = b.firstChild, m = node?.nodeType === 3 && node.nodeValue.match(/^([+−-]?)(\d+(?:\.\d+)?)(h?)$/);
+    if (!m) return;
+    const end = +m[2], dp = (m[2].split('.')[1] || '').length, t0 = performance.now();
+    const step = t => { const k = Math.min(1, (t - t0) / 650), e = 1 - Math.pow(1 - k, 3);
+      if (!node.isConnected) return;
+      node.nodeValue = m[1] + (k < 1 ? (end * e).toFixed(dp) : m[2]) + m[3];
+      if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+
 // ---------- render ----------
 function render() {
   const inSes = ui.open && !ui.min;
@@ -309,7 +349,9 @@ function render() {
     : ui.tab === 'today' ? todayView() : ui.tab === 'progress' ? progressView() : ui.tab === 'body' ? bodyView() : planView()) + running +
     `<nav class="tabs">${tabs.map(([k, i, l]) => `<button class="${!inSes && ui.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${ic(i, 24)}<span>${l}</span></button>`).join('')}</nav>`;
   if (screen === lastScreen && $('#view')) $('#view').scrollTop = y;
-  lastScreen = screen;
+  else if ($('#view')) { $('#view').classList.add('enter'); countUp($('#app')); }
+  $('#app').classList.toggle('entering', screen !== lastScreen);
+  lastScreen = screen; ui.pop = null;
   $('#sheet').innerHTML = sheetHtml();
   $('#sheet').className = ui.sheet ? 'open' : '';
   drawTimer();
@@ -369,7 +411,7 @@ const A = {
       if (ex.type === 'db' && set.w == null) { ui.sheet = { t: 'val', i: +d.i, s: +d.s, k: 'w' }; return; }
       if ((ex.type === 'assist' || ex.type === 'band') && !set.band) { ui.sheet = { t: 'val', i: +d.i, s: +d.s, k: 'band' }; return; }
       if (ex.type === 'explosive' && !set.q) set.q = 2;
-      set.done = true; set.at = Date.now();
+      set.done = true; set.at = Date.now(); ui.pop = `${d.i}-${d.s}`;
       const log = S.logs[ui.open];
       if (L.isBest(S, P(), item.ex, set)) toast(`New best: ${L.setText(P(), ex, set)}`, 'trophy');
       if (L.doneSets(log) === L.allSets(log)) { ui.timer = null; toast('All sets done. Tap Finish'); } else startTimer(item.rest || 60, +d.i);
@@ -434,6 +476,13 @@ const A = {
   addSes: () => { ui.sheet = { t: 'addSes' }; },
   addSesPick: d => { (S.extras[ui.date] ||= []).push({ id: newId('x'), sessionId: d.id, slot: 'pm' }); close(); },
 
+  logSheet: d => { ui.sheet = { t: 'log', k: d.k }; },
+  dayStep: d => {
+    const day = S.daily[ui.date] ||= {}, k = d.k;
+    const lastKnown = Object.keys(S.daily).sort().reverse().map(x => S.daily[x][k]).find(v => v != null);
+    const base = day[k] ?? lastKnown ?? (k === 'weight' ? 80 : 8);
+    day[k] = day[k] == null && lastKnown != null ? base : Math.max(0, Math.round((base + +d.n) * 10) / 10);
+  },
   score: d => { const day = S.daily[ui.date] ||= {}; day[d.k] = day[d.k] === +d.v ? null : +d.v; },
   creatine: () => { const day = S.daily[ui.date] ||= {}; day.creatine = !day.creatine; },
   review: d => { const p = P(), ph = L.phaseFor(p, L.weekNo(p, ui.date)); ph.pct = +d.v; ph.checked = true; toast(`Week set to ${d.v}%`); },

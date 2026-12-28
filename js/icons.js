@@ -4,6 +4,7 @@ const P = {
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
   body: '<circle cx="12" cy="5" r="2.5"/><path d="M5 10h14M12 10v6M12 16l-3 6M12 16l3 6"/>',
   plan: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/>',
+  play: '<path d="M7 4.500v15l12-7.500z" fill="currentColor"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
