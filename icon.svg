@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0b0d11"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#212630" stroke-width="40"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#4c9dff" stroke-width="40" stroke-linecap="round" stroke-dasharray="1056" stroke-dashoffset="264" transform="rotate(-90 256 256)"/>
+  <text x="256" y="306" text-anchor="middle" font-family="-apple-system, 'SF Pro Rounded', Helvetica, Arial, sans-serif" font-weight="800" font-size="150" fill="#f3f5f9">60</text>
+</svg>
