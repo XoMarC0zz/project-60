@@ -377,3 +377,7 @@ button.n { font: 800 17px var(--num); height: 46px; } .row.wu .n { color: var(--
 .verdict { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; } .verdict.warn { color: #ffd591; } .verdict.good { color: #7fe0aa; }
 .hist sup { font: 700 10px var(--num); color: #ffd591; margin-left: 1px; }
 .goal { grid-template-columns: auto 1fr auto auto; }
+
+#toast button { margin-left: 6px; padding: 6px 12px; border-radius: 10px; background: #0b0d11; color: #fff; font: 700 15px var(--num); }
+.rowbtns.two { display: grid; grid-template-columns: 1fr 1fr; }
+.menu .flip .ic { transform: rotate(180deg); }

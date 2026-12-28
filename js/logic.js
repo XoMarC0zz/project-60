@@ -62,7 +62,7 @@ export function statusOf(state, inst, today) {
   const l = state.logs[inst.key];
   if (l) {
     if (l.status !== 'active') return l.status;
-    if (doneSets(l) > 0) return inst.date < today ? 'done' : 'active';
+    if (doneSets(l) > 0) return 'active'; // never finishes itself: only Finish does
   }
   return inst.date < today ? 'missed' : 'planned';
 }

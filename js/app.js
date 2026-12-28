@@ -32,9 +32,11 @@ async function shrink(file) {
 
 // ---------- toast, sound, timer ----------
 let toastT;
-function toast(text, icon = 'check') {
-  const el = $('#toast'); el.innerHTML = `${ic(icon, 20)}<span>${esc(text)}</span>`; el.className = 'show';
-  clearTimeout(toastT); toastT = setTimeout(() => { el.className = ''; }, 2400);
+let lastToast = null;
+function toast(text, icon = 'check', undo = false) {
+  lastToast = text;
+  const el = $('#toast'); el.innerHTML = `${ic(icon, 20)}<span>${esc(text)}</span>${undo ? '<button data-a="undo">Undo</button>' : ''}`; el.className = 'show';
+  clearTimeout(toastT); toastT = setTimeout(() => { el.className = ''; }, undo ? 8000 : 2400);
 }
 let ac;
 const wakeAudio = () => { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {} };
@@ -52,6 +54,8 @@ function beep(n = 3) {
 function startTimer(secs, i) { ui.timer = { end: Date.now() + secs * 1000, total: secs, rung: false, i }; drawTimer(); }
 function drawTimer() {
   const el = $('#timer'); if (!el) return;
+  const clk = $('#el'), lg = ui.open && S?.logs[ui.open]; // minutes since the session started
+  if (clk && lg?.status === 'active' && lg.start) { const m = Math.floor((Date.now() - lg.start) / 60000); clk.textContent = m < 240 ? ` · ${m} min` : ''; }
   const t = ui.timer, mini = $('#rt');
   if (!t || !ui.open) { el.className = ''; el.innerHTML = ''; if (mini) mini.textContent = ''; return; }
   const left = Math.ceil((t.end - Date.now()) / 1000);
@@ -235,7 +239,7 @@ function exerciseCard(log, item, i) {
   }).join('');
   return `<section class="card ex"><div class="ex-h"><button class="exname" data-a="exInfo" data-id="${ex.id}"><h2>${esc(ex.name)} ${ic('chart', 18)}</h2><p>${item.sets.length} × ${range}${last ? ` · last ${dShort(last.date)}` : ''}</p></button>
       <button class="restchip" data-a="restPick" data-i="${i}" aria-label="Rest time">${ic('timer', 18)}${fmtRest(item.rest)}</button>
-      <button class="ib" data-a="swap" data-i="${i}" aria-label="Swap exercise">${ic('swap')}</button></div>
+      <button class="ib" data-a="exOpt" data-i="${i}" aria-label="Exercise options">${ic('dots')}</button></div>
     ${last?.note ? `<p class="lastnote">${ic('edit', 16)}<span>${esc(last.note)}</span></p>` : ''}
     <div class="hint ${sg.tone || ''}">${ic(sg.tone === 'up' ? 'up' : sg.tone === 'ask' ? 'bolt' : 'spark', 18)}<span>${esc(sg.text)}${ex.tip ? ` ${esc(ex.tip)}` : ''}</span>${sg.apply && !item.applied ? `<button class="btn sm primary" data-a="apply" data-i="${i}">${esc(sg.label)}</button>` : ''}</div>
     <div class="row head ${ex.uni ? 'uni' : ''}"><span>Set</span><span>Last time</span><span>${loadHead}</span>${ex.uni ? '<span>Left</span><span>Right</span>' : `<span>${ex.type === 'timed' ? 'Secs' : 'Reps'}</span>`}<span></span></div>
@@ -262,8 +266,8 @@ function sessionView() {
   const log = S.logs[ui.open], p = P(), ses = p.sessions[log.sessionId] || { name: log.name, kind: log.kind };
   const sport = !!log.sport, dn = L.doneSets(log), all = L.allSets(log);
   return `<header class="sbar"><button class="ib" data-a="back" aria-label="Back">${ic('left')}</button>
-      <div><h1>${esc(ses.name)}</h1><p>${dLong(log.date)}${sport ? '' : ` · ${dn}/${all} sets`}</p></div>
-      <button class="btn ok ${!sport && dn === all && all ? 'pulse' : ''}" data-a="finish">${sport ? 'Save' : 'Finish'}</button></header>
+      <div><h1>${esc(ses.name)}</h1><p>${dLong(log.date)}${sport ? '' : ` · ${dn}/${all} sets`}<span id="el"></span></p></div>
+      <button class="btn ok ${!sport && dn === all && all && log.status !== 'done' ? 'pulse' : ''}" data-a="finish">${sport || log.status === 'done' ? 'Save' : 'Finish'}</button></header>
     ${sport ? '' : `<div class="prog"><i style="width:${all ? dn / all * 100 : 0}%"></i></div>`}
     <main id="view" class="session">${sport ? sportForm(log, ses) : log.items.map((it, i) => exerciseCard(log, it, i)).join('') +
       `<button class="btn" data-a="addEx">${ic('plus', 18)} Add exercise</button>
@@ -358,15 +362,18 @@ function sheetHtml() {
   if (sh.t === 'menu') {
     const inst = instMap[sh.key], ses = p.sessions[inst.sessionId], stt = L.statusOf(S, inst, today()), b = (a, icon, label, cls = '') => `<button class="${cls}" data-a="${a}" data-key="${sh.key}">${ic(icon)}<b>${label}</b></button>`;
     return wrap(ses.name, `<div class="menu plain">
-      ${stt === 'planned' || stt === 'missed' || stt === 'active' ? b('move', 'today', 'Move to another day') + b('skip', 'rest', 'Rest instead') + b('alt', 'swap', ses.alt ? esc(ses.alt) + ' instead' : 'I did something else') : ''}
-      ${stt !== 'planned' && stt !== 'missed' ? b('resetSes', 'x', 'Undo and clear this log') : ''}
+      ${stt === 'done' ? b('open', 'edit', 'Open and edit') + b('reopen', 'rest', 'Mark as not finished') : ''}
+      ${stt !== 'skipped' && stt !== 'alt' ? b('move', 'today', stt === 'done' ? 'It was a different day' : 'Move to another day') : ''}
+      ${stt === 'planned' || stt === 'missed' || stt === 'active' ? b('skip', 'rest', 'Rest instead') + b('alt', 'swap', ses.alt ? esc(ses.alt) + ' instead' : 'I did something else') : ''}
+      ${stt !== 'planned' && stt !== 'missed' ? b('resetSes', 'trash', 'Clear this log', 'danger') : ''}
       ${inst.moved ? b('unmove', 'left', 'Put it back on ' + dShort(inst.orig)) : ''}
       ${inst.extra ? b('delExtra', 'trash', 'Remove from this day', 'danger') : ''}</div>`);
   }
 
   if (sh.t === 'move') {
     const inst = instMap[sh.key], from = today() > inst.date ? today() : inst.date;
-    return wrap('Move to', `<div class="movegrid">${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const d = L.addDays(from, i);
+    const done = S.logs[sh.key]?.status === 'done';
+    return wrap(done ? 'Which day was it?' : 'Move to', `<div class="movegrid">${(done ? [-6, -5, -4, -3, -2, -1, 0] : [0, 1, 2, 3, 4, 5, 6, 7]).map(i => { const d = L.addDays(done ? today() : from, i);
       return `<div><span>${dLong(d)}</span><button class="chip" data-a="moveTo" data-v="${d}" data-slot="am">${ic('sun', 16)} AM</button><button class="chip" data-a="moveTo" data-v="${d}" data-slot="pm">${ic('moon', 16)} PM</button></div>`; }).join('')}</div>`);
   }
 
@@ -387,7 +394,11 @@ function sheetHtml() {
 
   if (sh.t === 'addSes') return wrap('Add a session', `<div class="menu plain">${Object.values(p.sessions).map(s => `<button data-a="addSesPick" data-id="${s.id}"><span class="kind" style="--k:${KINDS[s.kind]?.color}">${ic(KINDS[s.kind]?.icon)}</span><b>${esc(s.name)}</b></button>`).join('')}</div>`, dLong(ui.date));
 
-  if (sh.t === 'ask') return wrap(sh.text, `<div class="rowbtns"><button class="btn big" data-a="closeSheet">Cancel</button><button class="btn danger big" data-a="${sh.do}" data-id="${esc(sh.id || '')}">Yes</button></div>`);
+  if (sh.t === 'ask') return wrap(sh.text, `<div class="rowbtns two"><button class="btn big" data-a="closeSheet">${sh.no || 'Cancel'}</button><button class="btn big ${sh.yes ? 'ok' : 'danger'}" data-a="${sh.do}" data-id="${esc(sh.id || '')}">${sh.yes || 'Yes'}</button></div>`);
+  if (sh.t === 'exopt') { const items = S.logs[ui.open].items, ex = p.exercises[items[sh.i].ex], b = (a, icon, label, attr = '', cls = '') => `<button class="${cls}" data-a="${a}" ${attr}>${ic(icon)}<b>${label}</b></button>`;
+    return wrap(ex.name, `<div class="menu plain">${b('swap', 'swap', 'Swap for another exercise', `data-i="${sh.i}"`)}${b('exInfo', 'chart', 'History and bests', `data-id="${ex.id}"`)}
+      ${sh.i > 0 ? b('exMove', 'up', 'Move up', 'data-n="-1"') : ''}${sh.i < items.length - 1 ? b('exMove', 'up', 'Move down', 'data-n="1"', 'flip') : ''}
+      ${b('exRemove', 'trash', 'Remove from today', '', 'danger')}</div>`, 'Only changes today. The plan stays the same.'); }
   return '';
 }
 
@@ -419,7 +430,9 @@ function render() {
     : ui.tab === 'today' ? todayView() : ui.tab === 'progress' ? progressView() : ui.tab === 'body' ? bodyView() : planView()) + running +
     `<nav class="tabs">${tabs.map(([k, i, l]) => `<button class="${!inSes && !sum && ui.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${ic(i, 24)}<span>${l}</span></button>`).join('')}</nav>`;
   if (screen === lastScreen && $('#view')) $('#view').scrollTop = y;
-  else if ($('#view')) { $('#view').classList.add('enter'); countUp($('#app')); }
+  else if ($('#view')) { $('#view').classList.add('enter'); countUp($('#app'));
+    const nextRow = inSes && document.querySelector('.row.done') && document.querySelector('.row:not(.head):not(.done)');
+    if (nextRow) nextRow.scrollIntoView({ block: 'center' }); }
   $('#app').classList.toggle('entering', screen !== lastScreen);
   lastScreen = screen; ui.pop = null;
   $('#sheet').innerHTML = sheetHtml();
@@ -454,7 +467,21 @@ function markDone(i, s) {
   if (L.doneSets(log) === L.allSets(log)) { ui.timer = null; toast('All sets done. Tap Finish'); } else startTimer(set.wu ? Math.min(60, item.rest || 60) : item.rest || 60, i);
 }
 
+const UNDO = { delSet: 'Set removed', exRemove: 'Exercise removed', exMove: 'Exercise moved', swapTo: 'Exercise changed', resetSes: 'Log cleared', skip: 'Resting instead',
+  restDay: 'Rest day', delExtra: 'Session removed', moveTo: 'Moved', unmove: 'Put back', saveAlt: 'Logged', reopen: 'Marked as not finished', finishYes: 'Finished',
+  delStation: 'Removed', delItem: 'Exercise removed', delSession: 'Session deleted', delBand: 'Band removed', delGoal: 'Aim removed', delPhotoYes: 'Photo deleted',
+  calAdj: 'Calories changed', hold: 'Held', addWu: 'Warm-up added', wu: 'Changed' };
+let undoState = null, undoPhoto = null;
+
 const A = {
+  undo: async () => {
+    if (!undoState) return;
+    st.S = S = JSON.parse(undoState.snap);
+    if (undoState.photo) { await photos.set(undoState.photo.key, undoState.photo.blob); delete urls[undoState.photo.key]; loading.delete(undoState.photo.key); }
+    if (ui.open && !S.logs[ui.open]) { ui.open = null; ui.min = false; ui.timer = null; }
+    if (ui.summary && S.logs[ui.summary]?.status !== 'done') ui.summary = null;
+    undoState = null; ui.sheet = null; $('#toast').className = '';
+  },
   tab: d => { ui.summary = null; if (ui.open) ui.min = true; else if (d.v === 'today' && ui.tab === 'today') ui.date = today(); ui.tab = d.v; },
   sub: d => { ui.sub[d.tab] = d.v; },
   day: d => { ui.date = L.addDays(ui.date, +d.n); },
@@ -475,14 +502,21 @@ const A = {
     if (log.status === 'active' && !L.doneSets(log)) delete S.logs[ui.open];
     ui.open = null; ui.min = false; ui.timer = null; ui.tab = 'today'; keepAwake(false);
   },
-  finish: () => {
+  finish: d => {
     const log = S.logs[ui.open];
     if (!log.sport && !L.doneSets(log)) return A.back();
-    if (log.status !== 'done') log.end = Date.now();
+    const left = L.allSets(log) - L.doneSets(log), was = log.status === 'done';
+    if (!log.sport && !was && left > 0 && !d?.force) { ui.sheet = { t: 'ask', text: `${left} set${left > 1 ? 's' : ''} not ticked. Finish anyway?`, do: 'finishYes', yes: 'Finish', no: 'Keep going' }; return; }
+    if (!was) log.end = Date.now();
     log.status = 'done'; const key = ui.open;
-    ui.open = null; ui.min = false; ui.timer = null; ui.rirFor = null; ui.tab = 'today'; keepAwake(false);
-    if (log.sport) toast('Logged', 'trophy'); else ui.summary = key;
+    ui.open = null; ui.min = false; ui.timer = null; ui.rirFor = null; ui.sheet = null; ui.tab = 'today'; keepAwake(false);
+    if (log.sport || was) toast(was ? 'Saved' : 'Logged'); else ui.summary = key;
   },
+  finishYes: () => A.finish({ force: 1 }),
+  reopen: d => { const log = S.logs[d.key]; if (log) { log.status = 'active'; delete log.end; } close(); },
+  exOpt: d => { ui.sheet = { t: 'exopt', i: +d.i }; },
+  exMove: d => { const a = S.logs[ui.open].items, i = ui.sheet.i, k = i + +d.n; if (k >= 0 && k < a.length) { [a[i], a[k]] = [a[k], a[i]]; ui.sheet.i = k; } },
+  exRemove: () => { S.logs[ui.open].items.splice(ui.sheet.i, 1); close(); },
   tick: d => {
     const item = curItem(d), set = curSet(d), ex = P().exercises[item.ex];
     wakeAudio();
@@ -588,7 +622,7 @@ const A = {
   cmpToggle: () => { ui.cmp.on = !ui.cmp.on; },
   cmpSet: d => { ui.cmp[d.k] = d.v; if (d.k === 'pose') { ui.cmp.a = ui.cmp.b = null; } },
   delPhoto: d => { ui.sheet = { t: 'ask', text: 'Delete this photo?', do: 'delPhotoYes', id: d.key }; },
-  delPhotoYes: async d => { await photos.del(d.id); delete S.photoIndex[d.id]; delete urls[d.id]; loading.delete(d.id); close(); },
+  delPhotoYes: async d => { undoPhoto = { key: d.id, blob: await photos.get(d.id) }; await photos.del(d.id); delete S.photoIndex[d.id]; delete urls[d.id]; loading.delete(d.id); close(); },
   goalDone: d => { const g = P().goals[+d.i]; g.done = !g.done; },
 
   pct: d => { const ph = P().phases[+d.w]; ph.pct = +d.v; ph.checked = true; },
@@ -638,9 +672,11 @@ const A = {
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-a]'); if (!el) return;
   if (e.target.closest('input,textarea,select') && el.tagName !== 'BUTTON') return;
-  const fn = A[el.dataset.a]; if (!fn) return;
-  // An inner button (the three dots) wins over the card it sits in.
+  const a = el.dataset.a, fn = A[a]; if (!fn) return;
+  // Anything that removes or rewrites work can be taken back for a few seconds.
+  const snap = a in UNDO ? JSON.stringify(S) : null; lastToast = null;
   await fn(el.dataset, el);
+  if (snap && JSON.stringify(S) !== snap) { undoState = { snap, photo: a === 'delPhotoYes' ? undoPhoto : null }; toast(lastToast || UNDO[a], 'check', true); }
   save(); render();
 });
 
