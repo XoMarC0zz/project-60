@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { project60 } from '../js/template.js';
 import * as L from '../js/logic.js';
+import { brief, workoutBrief } from '../js/brief.js';
 
 const fresh = () => ({ programmes: [project60()], activeId: 'p60', logs: {}, moves: {}, extras: {}, daily: {}, measures: {} });
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok  ' + name); };
@@ -159,6 +160,21 @@ t('streak counts days on plan and stops at a miss', () => {
   for (const d of ['2027-01-04', '2027-01-05']) for (const i of L.instances(s, d)) s.logs[i.key] = { key: i.key, date: d, slot: i.slot, sessionId: i.sessionId, status: 'alt', alt: {} };
   assert.equal(L.streak(s, '2027-01-06'), 2);
   assert.equal(L.streak(s, '2027-01-07'), 0, 'Wednesday was missed');
+});
+
+t('copy for AI: plan, standing, progress and the day-by-day log, oldest first', () => {
+  const s = fresh(); s.aboutMe = 'Home gym.';
+  s.daily['2027-01-04'] = { weight: 80.1, sleep: 7.5, energy: 7, note: 'Slept badly' };
+  const a = logIt(s, '2027-01-04', 'pm', log => { log.items[0].sets.forEach(x => { x.done = true; x.reps = 9; x.rir = 2; }); log.items[0].note = 'Elbows in'; log.feel = 4; });
+  logIt(s, '2027-01-09', 'am', log => log.items[1].sets.forEach(x => { x.done = true; x.reps = 10; }));
+  const txt = brief(s, '2027-01-09', 14);
+  for (const want of ['Home gym.', 'Today is Sat 9 Jan, day 6, week 1', 'Incline DB Press: first 19.5x9 (2 left)', 'latest 19.5x10', '### Mon 4 Jan', 'Day note: Slept badly', 'felt 4/5 Good', '[note: Elbows in]'])
+    assert.ok(txt.includes(want), 'missing: ' + want);
+  assert.ok(txt.indexOf('### Mon 4 Jan') < txt.indexOf('### Sat 9 Jan'));
+  assert.ok(!brief(s, '2027-01-09', 3).includes('### Mon 4 Jan'), 'older days drop out of a short range');
+  const one = workoutBrief(s, s.logs['2027-01-09|am'], '2027-01-09');
+  assert.ok(one.includes('The time before, same exercises') && one.includes('19.5x9'));
+  assert.ok(a);
 });
 
 console.log(`\n${n} passed`);

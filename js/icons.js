@@ -5,6 +5,7 @@ const P = {
   body: '<circle cx="12" cy="5" r="2.5"/><path d="M5 10h14M12 10v6M12 16l-3 6M12 16l3 6"/>',
   plan: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/>',
   play: '<path d="M7 4.500v15l12-7.500z" fill="currentColor"/>',
+  copy: '<rect x="8" y="8" width="12" height="13" rx="2.500"/><path d="M16 8V5.500A2.500 2.500 0 0013.500 3h-7A2.500 2.500 0 004 5.500v8A2.500 2.500 0 006.500 16H8"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',

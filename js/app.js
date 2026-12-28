@@ -4,6 +4,7 @@ import * as L from './logic.js';
 import { kv, photos } from './db.js';
 import { st, P, today, save, flush, blank, esc, dLong, dShort, num, inp } from './store.js';
 import { ic } from './icons.js';
+import { brief, workoutBrief } from './brief.js';
 import { progressView, bodyView, planView, editorView, exerciseDetail } from './views.js';
 
 const $ = s => document.querySelector(s);
@@ -300,7 +301,8 @@ function summaryView() {
       <div class="rpe">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button class="${log.rpe === n ? 'on' : ''}" data-a="sesRpe" data-v="${n}">${n}</button>`).join('')}</div>
       <p class="scale"><span>Easy</span><span>Hard</span><span>All out</span></p></section>
     <textarea class="in" data-bind="S.logs.${log.key}.notes" data-t="text" placeholder="Anything to remember? (optional)">${esc(log.notes || '')}</textarea>
-    <button class="btn go" data-a="sumDone" style="--k:var(--ok)">Done</button></main>`;
+    <button class="btn go" data-a="sumDone" style="--k:var(--ok)">Done</button>
+    <div class="links"><button data-a="brief" data-key="${log.key}">${ic('copy', 16)} Copy this workout for AI</button></div></main>`;
 }
 
 // ---------- Sheets ----------
@@ -326,13 +328,22 @@ function sheetHtml() {
     const step = (k, by, unit) => `<div class="stepper typed"><button data-a="dayStep" data-k="${k}" data-n="${-by}" aria-label="Less">${ic('minus', 28)}</button><div>${inp(`S.daily.${d}.${k}`, day[k], { ph: '–', label: k })}<em>${unit}</em></div><button data-a="dayStep" data-k="${k}" data-n="${by}" aria-label="More">${ic('plus', 28)}</button></div>`;
     if (sh.k === 'weight') return wrap('Morning weight', step('weight', 0.1, 'kg') + done, 'On waking, before food');
     if (sh.k === 'sleep') return wrap('Sleep', step('sleep', 0.5, 'hours') + done, `Aim for ${n.sleepMin}–${n.sleepMax} hours`);
-    if (sh.k === 'feel') return wrap('How do you feel?', meter(d, 'energy', 'Energy', 'bolt') + meter(d, 'motivation', 'Drive', 'flame') + meter(d, 'soreness', 'Soreness', 'heart') + done);
+    if (sh.k === 'feel') return wrap('How do you feel?', meter(d, 'energy', 'Energy', 'bolt') + meter(d, 'motivation', 'Drive', 'flame') + meter(d, 'soreness', 'Soreness', 'heart') + `<textarea class="in" data-bind="S.daily.${d}.note" data-t="text" placeholder="Anything worth noting today? (optional)">${esc(day.note || '')}</textarea>` + done);
     const cals = n.cals[L.dow(d)], carbs = Math.round((cals - n.protein * 4 - n.fat * 9) / 4);
     const sport = L.instances(S, d).some(i => p.sessions[i.sessionId]?.kind === 'sport');
     const row = (k, icon, label, aim) => `<label class="frow">${ic(icon, 22)}<span>${label}<small>${aim}</small></span>${inp(`S.daily.${d}.${k}`, day[k], { ph: '–', label })}</label>`;
     return wrap('Fuel', row('cals', 'flame', 'Calories', `aim ${cals}`) + row('protein', 'arm', 'Protein g', `aim ${n.protein}`) + row('steps', 'steps', 'Steps', sport ? 'sport day' : `aim ${n.stepsMin / 1000}–${n.stepsMax / 1000}k`) +
       `<button class="frow tog ${day.creatine ? 'on' : ''}" data-a="creatine">${ic('spark', 22)}<span>Creatine 5g<small>optional</small></span><b>${ic('check', 22)}</b></button>
       <p class="macro"><span>Carbs <b>~${carbs}g</b></span><span>Fat <b>~${n.fat}g</b></span><span>Fibre <b>${n.fibreMin}–${n.fibreMax}g</b></span></p>` + done);
+  }
+  if (sh.t === 'brief') {
+    const one = sh.key && S.logs[sh.key], text = one ? workoutBrief(S, one, today()) : brief(S, today(), sh.days);
+    const words = text.split(/\s+/).length;
+    return wrap(one ? 'Copy this workout for AI' : 'Copy for AI', `${one ? '' : `<div class="chips">${[[7, '7 days'], [14, '14 days'], [30, '30 days'], [0, 'Everything']].map(([v, l]) => `<button class="chip ${sh.days === v ? 'on' : ''}" data-a="briefDays" data-v="${v}">${l}</button>`).join('')}</div>`}
+      <button class="btn go" data-a="briefCopy">${ic('copy', 22)} Copy · ${words} words</button>
+      <textarea class="in preview" readonly aria-label="What will be copied">${esc(text)}</textarea>
+      <label class="aboutme"><span>${ic('body', 18)} About me, added at the top every time</span><textarea class="in" data-bind="S.aboutMe" data-t="text" data-rr="1" placeholder="Age, height, injuries, what you want from this. Stays on this phone.">${esc(S.aboutMe || '')}</textarea></label>
+      <button class="btn big" data-a="closeSheet">Close</button>`, one ? 'Paste it into any AI chat.' : 'Your plan, where you are, progress on every lift and a day-by-day log. Paste it into any AI chat.');
   }
   if (sh.t === 'weekrev') {
     const w = sh.w, ws = L.addDays(p.start, (w - 1) * 7), we = L.addDays(ws, 6), n = p.nutrition, t = today();
@@ -362,7 +373,7 @@ function sheetHtml() {
   if (sh.t === 'menu') {
     const inst = instMap[sh.key], ses = p.sessions[inst.sessionId], stt = L.statusOf(S, inst, today()), b = (a, icon, label, cls = '') => `<button class="${cls}" data-a="${a}" data-key="${sh.key}">${ic(icon)}<b>${label}</b></button>`;
     return wrap(ses.name, `<div class="menu plain">
-      ${stt === 'done' ? b('open', 'edit', 'Open and edit') + b('reopen', 'rest', 'Mark as not finished') : ''}
+      ${stt === 'done' ? b('open', 'edit', 'Open and edit') + b('brief', 'copy', 'Copy for AI') + b('reopen', 'rest', 'Mark as not finished') : ''}
       ${stt !== 'skipped' && stt !== 'alt' ? b('move', 'today', stt === 'done' ? 'It was a different day' : 'Move to another day') : ''}
       ${stt === 'planned' || stt === 'missed' || stt === 'active' ? b('skip', 'rest', 'Rest instead') + b('alt', 'swap', ses.alt ? esc(ses.alt) + ' instead' : 'I did something else') : ''}
       ${stt !== 'planned' && stt !== 'missed' ? b('resetSes', 'trash', 'Clear this log', 'danger') : ''}
@@ -540,6 +551,14 @@ const A = {
   sesRpe: d => { const log = S.logs[ui.summary]; log.rpe = log.rpe === +d.v ? null : +d.v; },
   sumDone: () => { ui.summary = null; ui.tab = 'today'; },
   backup: () => A.export(),
+  brief: d => { ui.sheet = { t: 'brief', days: 14, key: d.key || null }; },
+  briefDays: d => { ui.sheet.days = +d.v; },
+  briefCopy: async () => {
+    const sh = ui.sheet, one = sh.key && S.logs[sh.key], text = one ? workoutBrief(S, one, today()) : brief(S, today(), sh.days);
+    try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into your chat', 'copy'); }
+    catch { const ta = document.querySelector('.preview'); ta?.focus(); ta?.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {}
+      toast(ok ? 'Copied. Paste it into your chat' : 'Could not copy. Press and hold the text, Select All, Copy', ok ? 'copy' : 'x'); }
+  },
   weekrev: d => { ui.sheet = { t: 'weekrev', w: +d.v }; },
   calAdj: d => { const n = P().nutrition; n.cals = n.cals.map(c => c + +d.n); ui.sheet.applied = true; toast(`Calories ${+d.n > 0 ? 'up' : 'down'} ${Math.abs(+d.n)} a day`); },
   weekrevDone: d => { (P().reviews ||= {})[d.w] = true; close(); },

@@ -381,3 +381,7 @@ button.n { font: 800 17px var(--num); height: 46px; } .row.wu .n { color: var(--
 #toast button { margin-left: 6px; padding: 6px 12px; border-radius: 10px; background: #0b0d11; color: #fff; font: 700 15px var(--num); }
 .rowbtns.two { display: grid; grid-template-columns: 1fr 1fr; }
 .menu .flip .ic { transform: rotate(180deg); }
+
+.top .pill { display: inline-flex; align-items: center; gap: 7px; background: var(--card); }
+.preview { min-height: 200px; max-height: 34dvh; font: 13px/1.45 ui-monospace, Menlo, monospace; color: #c5cddb; white-space: pre-wrap; }
+.aboutme { display: grid; gap: 6px; } .aboutme span { font: 600 14px var(--num); color: var(--mute); display: flex; gap: 6px; align-items: center; }

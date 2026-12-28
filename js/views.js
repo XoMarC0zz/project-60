@@ -34,7 +34,7 @@ export function lineChart(series, { h = 150, unit = '', labels = true } = {}) {
 // ---------- Progress ----------
 export function progressView() {
   const sub = st.ui.sub.progress;
-  return `<header class="top"><h1>Progress</h1></header>
+  return `<header class="top"><h1>Progress</h1><button class="pill" data-a="brief">${ic('copy', 18)} Copy for AI</button></header>
     <main id="view">${seg('progress', { week: 'Week', strength: 'Strength', goals: 'Day 60' })}
     ${sub === 'week' ? weekView() : sub === 'strength' ? strengthView() : goalsView()}</main>`;
 }
