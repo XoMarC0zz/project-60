@@ -58,6 +58,9 @@ function weekView() {
       <div class="bar ${plan && done >= plan ? 'full' : ''}"><i style="width:${pc}%"></i></div>
       <b>${done}${plan ? `<small>/${plan}</small>` : ''}</b><em>${sec ? '+' + sec : ''}</em></div>`;
   }).join('');
+  const wl = Object.values(S.logs).filter(l => l.date >= w.days[0] && l.date <= w.days[6]);
+  const fv = wl.filter(l => l.feel).map(l => l.feel), feelAvg = fv.length ? fv.reduce((a, b) => a + b, 0) / fv.length : null;
+  const tank = L.avgRir(wl.flatMap(l => (l.items || []).flatMap(it => it.sets)));
   const wAvg = L.avg7(S, 'weight', w.days[6] < t ? w.days[6] : t), wPrev = L.avg7(S, 'weight', L.addDays(w.days[0], -1));
   const waist = [...w.days].reverse().map(x => S.measures[x]?.waist).find(x => x != null);
   return `
@@ -84,6 +87,7 @@ function weekView() {
       ${tile(num(L.avg7(S, 'sleep', w.days[6] < t ? w.days[6] : t)), 'Sleep h')}
       ${tile(num(L.avg7(S, 'energy', w.days[6] < t ? w.days[6] : t)), 'Energy')}
       ${tile(num(L.avg7(S, 'soreness', w.days[6] < t ? w.days[6] : t)), 'Soreness')}
+      ${tile(feelAvg == null ? '–' : num(feelAvg), 'Session feel /5')}${tile(tank == null ? '–' : num(tank), 'Left in tank')}${tile(L.streak(S, t), 'Days on plan')}
     </div></section>`;
 }
 
@@ -94,7 +98,7 @@ function exStats(ex) {
   const val = x => { const { sc, s } = top(x); return ex.type === 'db' && s.w ? s.w * (1 + sc[1] / 30) : sc[1] + (ex.type === 'assist' || ex.type === 'band' ? sc[0] * 10 : 0); };
   return { h, pts: h.map((x, i) => ({ x: i, y: val(x) })), first: top(h[0]).s, last: top(h[h.length - 1]).s, best: L.best(S, p, ex.id) };
 }
-const histList = (ex, h) => `<div class="hist">${[...h].reverse().map(x => `<div><span>${dShort(x.date)}</span><b>${x.sets.map(s => L.setText(P(), ex, s)).join('  ·  ')}${x.note ? `<em>${esc(x.note)}</em>` : ''}</b></div>`).join('')}</div>`;
+const histList = (ex, h) => `<div class="hist">${[...h].reverse().map(x => `<div><span>${dShort(x.date)}</span><b>${x.sets.map(s => L.setText(P(), ex, s) + (s.rir != null ? `<sup>${s.rir === 3 ? '3+' : s.rir}</sup>` : '')).join('  ·  ')}${x.note ? `<em>${esc(x.note)}</em>` : ''}</b></div>`).join('')}</div>`;
 
 // Everything about one exercise so far: best, trend, every session, notes.
 export function exerciseDetail(id) {
@@ -125,7 +129,7 @@ function goalsView() {
   const { S } = st, p = P(), t = today(), a = L.adherence(S, t);
   const firstWaist = Object.keys(S.measures).sort().map(d => S.measures[d].waist).find(x => x != null);
   const lastWaist = Object.keys(S.measures).sort().reverse().map(d => S.measures[d].waist).find(x => x != null);
-  const bw = id => { const ex = p.exercises[id]; if (!ex) return null; let n = 0; for (const h of L.history(S, id)) for (const s of h.sets) if (s.band === 'none') n = Math.max(n, s.reps); return n; };
+  const bw = id => { const ex = p.exercises[id]; if (!ex) return null; let n = id === 'pullup' ? Math.max(0, ...Object.values(S.tests || {})) : 0; for (const h of L.history(S, id)) for (const s of h.sets) if (s.band === 'none') n = Math.max(n, s.reps); return n; };
   const pressTop = Math.max(0, ...L.history(S, 'incline_press').flatMap(h => h.sets.map(s => s.w || 0)));
   const auto = {
     weight: () => { const v = L.avg7(S, 'weight', t); return v ? `${num(v)} kg` : null; },
@@ -139,7 +143,7 @@ function goalsView() {
     <section class="card"><h2>${ic('trophy', 20)} Day 60 aims</h2><p class="muted">Aims, not promises. Edit them in Plan.</p>
     ${p.goals.map((g, i) => { const now = g.auto && auto[g.auto]?.(); return `<div class="goal ${g.done ? 'done' : ''}">
       <button class="tick ${g.done ? 'on' : ''}" data-a="goalDone" data-i="${i}" aria-label="Mark reached">${ic('check', 18)}</button>
-      <div><b>${esc(g.label)}</b><span>${esc(g.target)}</span></div>${now ? `<em>${now}</em>` : ''}</div>`; }).join('')}</section>`;
+      <div><b>${esc(g.label)}</b><span>${esc(g.target)}</span></div>${now ? `<em>${now}</em>` : ''}${g.auto === 'pullup' ? `<button class="pill" data-a="test">Test</button>` : ''}</div>`; }).join('')}</section>`;
 }
 
 // ---------- Body ----------

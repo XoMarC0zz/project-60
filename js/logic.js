@@ -74,7 +74,7 @@ export function history(state, exId, skipKey) {
     if (log.key === skipKey || !log.items) continue;
     for (const item of log.items) {
       if (item.ex !== exId) continue;
-      const sets = item.sets.filter(s => s.done);
+      const sets = item.sets.filter(s => s.done && !s.wu); // warm-ups never count
       if (sets.length) out.push({ date: log.date, slot: log.slot, key: log.key, sets, note: item.note || '' });
     }
   }
@@ -123,6 +123,25 @@ export const nextDumbbell = (p, w) => [...p.dumbbells].sort((a, b) => a - b).fin
 export const bandRank = (p, id) => id === 'none' ? -1 : p.bands.findIndex(b => b.id === id);
 export const bandName = (p, id) => id === 'none' ? 'No band' : (p.bands.find(b => b.id === id)?.name || '?');
 
+// Reps left in the tank (RIR), as tapped after each set. 0 on a top set means
+// it was a grind: hold the load. 3+ on every set means it was too easy.
+const grind = sets => sets.some(s => s.rir === 0);
+const easy = sets => sets.length > 0 && sets.every(s => s.rir >= 3);
+export function avgRir(sets) { const v = sets.filter(s => s.done && !s.wu && s.rir != null).map(s => s.rir); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
+
+// Days in a row on plan: every session that day done (or swapped), none missed.
+// A plain rest day neither adds to it nor breaks it.
+export function streak(state, today) {
+  const p = activeProg(state); let n = 0;
+  for (let d = today; d >= p.start; d = addDays(d, -1)) {
+    const sts = instances(state, d).map(i => statusOf(state, i, today));
+    if (sts.includes('missed')) break;
+    if (sts.some(x => x === 'planned' || x === 'active')) { if (d === today) continue; break; }
+    if (sts.some(x => x === 'done' || x === 'alt')) n++;
+  }
+  return n;
+}
+
 // What to aim for today, from last time. Double progression: add reps until
 // every top set reaches the upper number, then move the load on. Never moves
 // the load on its own: `apply` is only used when Marco taps the button.
@@ -148,7 +167,8 @@ export function suggest(p, ex, item, last) {
     const ranks = sets.map(s => bandRank(p, s.band));
     const top = assist ? Math.min(...ranks) : Math.max(...ranks);
     const topSets = sets.filter(s => bandRank(p, s.band) === top);
-    if (!topSets.every(s => r(s) >= item.max)) return { text: 'Beat last time. One more clean rep.' };
+    if (!topSets.every(s => r(s) >= item.max)) return { text: easy(sets) ? 'Plenty left last time. Go for 2 more reps.' : 'Beat last time. One more clean rep.' };
+    if (grind(topSets)) return { text: 'Top reps, but nothing left in the tank. Repeat it once, then move on.' };
     const nextRank = assist ? top - 1 : top + 1;
     const next = nextRank === -1 ? 'none' : p.bands[nextRank]?.id;
     if (!next || nextRank < -1) return { tone: 'up', text: assist ? 'Top of the range with no band. Add reps or slow it down.' : 'Heaviest band. Add reps or slow it down.' };
@@ -161,7 +181,8 @@ export function suggest(p, ex, item, last) {
   // Dumbbell and bodyweight work.
   const top = Math.max(...sets.map(s => s.w || 0));
   const topSets = sets.filter(s => (s.w || 0) === top);
-  if (!topSets.every(s => r(s) >= item.max)) return { text: 'Beat last time. One more clean rep.' };
+  if (!topSets.every(s => r(s) >= item.max)) return { text: easy(sets) ? 'Plenty left last time. Go for 2 more reps.' : 'Beat last time. One more clean rep.' };
+  if (grind(topSets)) return { text: 'Top reps, but nothing left in the tank. Repeat it once, then go up.' };
   if (ex.type === 'bw' && !top) return { tone: 'up', text: `All sets hit ${item.max}. Hold a dumbbell or slow it down.` };
   const next = nextDumbbell(p, top);
   if (next == null) return { tone: 'up', text: 'Heaviest dumbbell. Add reps or slow the lowering.' };
@@ -251,7 +272,7 @@ export function weekStats(state, date, today) {
     if (log.sport && log.status === 'done') { out.sport.done++; out.sport.mins += log.sport.mins || 0; }
     if (log.status === 'alt') out.sport.mins += log.alt?.mins || 0;
     for (const item of log.items || []) {
-      const ex = p.exercises[item.ex], n = item.sets.filter(s => s.done).length;
+      const ex = p.exercises[item.ex], n = item.sets.filter(s => s.done && !s.wu).length;
       if (!ex || !n) continue;
       if (ex.type === 'explosive') { out.explosive.done += n; continue; }
       out.sets.done += n;

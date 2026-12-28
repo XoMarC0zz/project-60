@@ -142,4 +142,23 @@ t('holding the build-up pushes every later week back by one', () => {
   assert.deepEqual(p.phases.slice(0, 4).map(x => x.pct), [60, 60, 80, 100]);
 });
 
+t('reps in reserve: a grind holds the load, warm-ups never count', () => {
+  const p = project60(), ex = p.exercises.lat_raise;
+  const last = { sets: [{ w: 7, reps: 20, rir: 0, done: true }, { w: 7, reps: 20, rir: 1, done: true }] };
+  assert.equal(L.suggest(p, ex, { min: 12, max: 20 }, last).apply, undefined);
+  last.sets[0].rir = 2;
+  assert.deepEqual(L.suggest(p, ex, { min: 12, max: 20 }, last).apply, { w: 8, from: 7 });
+  const s = fresh();
+  logIt(s, '2027-01-04', 'am', log => { log.items[0].sets.forEach(x => { x.w = 7; x.done = true; }); log.items[0].sets[0].wu = true; });
+  assert.equal(L.weekStats(s, '2027-01-04', '2027-01-05').primary.side_delts, 1);
+  assert.equal(L.lastPerf(s, 'lat_raise', '2027-01-06').sets.length, 1);
+});
+
+t('streak counts days on plan and stops at a miss', () => {
+  const s = fresh();
+  for (const d of ['2027-01-04', '2027-01-05']) for (const i of L.instances(s, d)) s.logs[i.key] = { key: i.key, date: d, slot: i.slot, sessionId: i.sessionId, status: 'alt', alt: {} };
+  assert.equal(L.streak(s, '2027-01-06'), 2);
+  assert.equal(L.streak(s, '2027-01-07'), 0, 'Wednesday was missed');
+});
+
 console.log(`\n${n} passed`);
