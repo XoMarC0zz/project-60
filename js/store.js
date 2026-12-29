@@ -8,7 +8,7 @@ export const st = {
   ui: {    // what is on screen right now (not saved)
     tab: 'today', date: null, sub: { progress: 'week', body: 'weight', plan: 'calendar' },
     open: null, min: false, sheet: null, editor: null, timer: null, week: null,
-    photoDay: null, cmp: { on: false, pose: null, a: null, b: null }, exOpen: null,
+    sync: { email: '', pw: '' }, photoDay: null, cmp: { on: false, pose: null, a: null, b: null }, exOpen: null,
   },
   photoUrl: () => null, // set by app.js
 };
@@ -21,9 +21,17 @@ export const blank = () => ({
 export const P = () => L.activeProg(st.S);
 export const today = () => L.ymd(new Date());
 
-let saveT;
-export const flush = () => { clearTimeout(saveT); return kv.set('state', st.S); };
-export const save = () => { clearTimeout(saveT); saveT = setTimeout(flush, 200); };
+let saveT, lastJson = '';
+export const flush = () => { clearTimeout(saveT); lastJson = JSON.stringify(st.S); return kv.set('state', st.S); };
+// Saves only when something actually changed, stamps the time of the change
+// (sync compares these stamps), then lets sync know.
+export const save = () => {
+  if (JSON.stringify(st.S) === lastJson) return;
+  st.S.updatedAt = Date.now(); lastJson = JSON.stringify(st.S);
+  clearTimeout(saveT); saveT = setTimeout(flush, 200);
+  st.onSave?.();
+};
+export const loaded = () => { lastJson = JSON.stringify(st.S); };
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (s, o) => L.parse(s).toLocaleDateString('en-GB', o);

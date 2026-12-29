@@ -6,6 +6,7 @@ const P = {
   plan: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/>',
   play: '<path d="M7 4.500v15l12-7.500z" fill="currentColor"/>',
   copy: '<rect x="8" y="8" width="12" height="13" rx="2.500"/><path d="M16 8V5.500A2.500 2.500 0 0013.500 3h-7A2.500 2.500 0 004 5.500v8A2.500 2.500 0 006.500 16H8"/>',
+  cloud: '<path d="M7 18a4 4 0 01-.500-7.970A5.500 5.500 0 0117.200 9.100 4.500 4.500 0 0117 18z"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',

@@ -385,3 +385,6 @@ button.n { font: 800 17px var(--num); height: 46px; } .row.wu .n { color: var(--
 .top .pill { display: inline-flex; align-items: center; gap: 7px; background: var(--card); }
 .preview { min-height: 200px; max-height: 34dvh; font: 13px/1.45 ui-monospace, Menlo, monospace; color: #c5cddb; white-space: pre-wrap; }
 .aboutme { display: grid; gap: 6px; } .aboutme span { font: 600 14px var(--num); color: var(--mute); display: flex; gap: 6px; align-items: center; }
+
+.err { color: var(--bad); font-weight: 600; } .verdict.bad { color: var(--bad); }
+.menu b span { display: block; font: 500 14px/1.4 -apple-system, system-ui, sans-serif; color: var(--mute); margin-top: 2px; }

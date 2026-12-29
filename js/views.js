@@ -4,6 +4,7 @@ import * as L from './logic.js';
 import { st, P, today, esc, dLong, dShort, num, inp } from './store.js';
 import { ic } from './icons.js';
 import { bodyMap } from './body.js';
+import { sync } from './sync.js';
 
 const seg = (tab, opts) => `<div class="seg">${Object.entries(opts).map(([k, v]) =>
   `<button class="${st.ui.sub[tab] === k ? 'on' : ''}" data-a="sub" data-tab="${tab}" data-v="${k}">${v}</button>`).join('')}</div>`;
@@ -266,14 +267,23 @@ function editMenu() {
 
 function moreView() {
   const { S } = st;
-  return `<section class="card"><h2>${ic('download', 20)} Backup</h2>
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
+  const state = { ok: ['check', `Synced ${sync.at ? ago(sync.at) : ''}`, 'good'], saving: ['rest', 'Syncing…', ''], offline: ['x', 'Offline. Will sync when you are back online', 'warn'], error: ['x', `Not synced. ${sync.err}`, 'bad'], ask: ['bolt', 'Waiting for you to choose a copy', 'warn'], idle: ['rest', 'Not synced yet', ''] }[sync.status];
+  const cloud = !sync.on ? `<section class="card"><h2>${ic('cloud', 20)} Sync</h2><p class="muted">Not set up yet. Everything is on this device only.</p></section>`
+    : sync.signedIn ? `<section class="card"><h2>${ic('cloud', 20)} Sync</h2><p class="verdict ${state[2]}">${ic(state[0], 20)}<span>${esc(state[1])}</span></p><p class="muted">${esc(sync.email)}. Logs and photos are copied to your private cloud and to any other device you sign in on.</p>
+        <div class="rowbtns"><button class="btn primary" data-a="syncNow">Sync now</button><button class="btn" data-a="syncOut">Sign out</button></div></section>`
+    : `<section class="card"><h2>${ic('cloud', 20)} Sync</h2><p class="muted">Sign in once and this device keeps a copy in your private cloud.${sync.err ? ` <b class="err">${esc(sync.err)}</b>` : ''}</p>
+        <input class="in" type="email" data-bind="U.sync.email" data-t="text" value="${esc(st.ui.sync.email)}" placeholder="Email" autocomplete="username" autocapitalize="off">
+        <input class="in" type="password" data-bind="U.sync.pw" data-t="text" value="${esc(st.ui.sync.pw)}" placeholder="Password" autocomplete="current-password">
+        <button class="btn primary" data-a="syncIn">Sign in</button></section>`;
+  return cloud + `<section class="card"><h2>${ic('download', 20)} Backup</h2>
       <p class="muted">Everything lives on this phone. Save a backup file now and then, in case the phone is lost or replaced.${S.lastBackup ? ` Last backup ${dLong(S.lastBackup)}.` : ' No backup yet.'}</p>
       <div class="rowbtns"><button class="btn primary" data-a="export">Save backup</button><label class="btn">Restore<input type="file" accept="application/json,.json" data-import hidden></label></div></section>
     <section class="card"><h2>${ic('plan', 20)} Programmes</h2>
       <div class="chips">${S.programmes.map(x => `<button class="chip ${x.id === S.activeId ? 'on' : ''}" data-a="switchProg" data-id="${x.id}">${esc(x.name)}<small>${dShort(x.start)}</small></button>`).join('')}</div>
       <p class="muted">The next block starts as a copy of this one, the day after it ends. Your history carries over.</p>
       <button class="btn" data-a="newProg">${ic('plus', 18)} Start a new block</button></section>
-    <section class="card"><h2>${ic('trash', 20)} Start again</h2><p class="muted">Wipes every log, photo and change on this phone.</p>
+    <section class="card"><h2>${ic('trash', 20)} Start again</h2><p class="muted">Wipes every log, photo and change on this phone${sync.signedIn ? ', and the cloud copy with it' : ''}.</p>
       <button class="btn danger" data-a="ask" data-text="Wipe everything on this phone?" data-do="resetAll">Wipe everything</button></section>`;
 }
 

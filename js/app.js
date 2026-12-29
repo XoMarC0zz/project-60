@@ -2,7 +2,8 @@
 import { MUSCLES, KINDS, project60 } from './template.js';
 import * as L from './logic.js';
 import { kv, photos } from './db.js';
-import { st, P, today, save, flush, blank, esc, dLong, dShort, num, inp } from './store.js';
+import { st, P, today, save, flush, loaded, blank, esc, dLong, dShort, num, inp } from './store.js';
+import { sync, run as syncRun, schedule as syncSoon, signIn, signOut, resolve as syncResolve, fetchPhoto, removePhoto, describe } from './sync.js';
 import { ic } from './icons.js';
 import { brief, workoutBrief } from './brief.js';
 import { progressView, bodyView, planView, editorView, exerciseDetail } from './views.js';
@@ -17,7 +18,7 @@ st.photoUrl = key => {
   if (urls[key]) return urls[key];
   if (!loading.has(key)) {
     loading.add(key);
-    photos.get(key).then(b => { if (b) { urls[key] = URL.createObjectURL(b); render(); } });
+    photos.get(key).then(b => b || fetchPhoto(key)).then(b => { if (b) { urls[key] = URL.createObjectURL(b); render(); } else loading.delete(key); });
   }
   return null;
 };
@@ -198,7 +199,7 @@ function todayView() {
     if (rw && !p.reviews?.[rw]) extra += plain('weekrev', rw, '#b58cff', 'chart', `Week ${rw} review`, 'Weight, waist, calories. One minute');
   }
   const since = S.lastBackup ? L.diffDays(S.lastBackup, t) : null;
-  if (d === t && Object.keys(S.logs).length > 2 && (since == null || since >= 7)) extra += plain('backup', '', '#97a1b3', 'download', 'Save a backup', since == null ? 'Never backed up. Your data is only on this phone' : `Last one ${since} days ago`);
+  if (d === t && !sync.signedIn && Object.keys(S.logs).length > 2 && (since == null || since >= 7)) extra += plain('backup', '', '#97a1b3', 'download', 'Save a backup', since == null ? 'Never backed up. Your data is only on this phone' : `Last one ${since} days ago`);
   const cals = n.cals[L.dow(d)];
   const feel = ['energy', 'motivation', 'soreness'].filter(k => day[k] != null).length;
   const quick = (k, icon, label, val, done, color) => `<button class="q ${done ? 'done' : ''}" data-a="logSheet" data-k="${k}" style="--k:${color}"><span class="kind">${ic(icon, 24)}${done ? `<i>${ic('check', 12)}</i>` : ''}</span><b>${val}</b><span>${label}</span></button>`;
@@ -335,6 +336,12 @@ function sheetHtml() {
     return wrap('Fuel', row('cals', 'flame', 'Calories', `aim ${cals}`) + row('protein', 'arm', 'Protein g', `aim ${n.protein}`) + row('steps', 'steps', 'Steps', sport ? 'sport day' : `aim ${n.stepsMin / 1000}–${n.stepsMax / 1000}k`) +
       `<button class="frow tog ${day.creatine ? 'on' : ''}" data-a="creatine">${ic('spark', 22)}<span>Creatine 5g<small>optional</small></span><b>${ic('check', 22)}</b></button>
       <p class="macro"><span>Carbs <b>~${carbs}g</b></span><span>Fat <b>~${n.fat}g</b></span><span>Fibre <b>${n.fibreMin}–${n.fibreMax}g</b></span></p>` + done);
+  }
+  if (sh.t === 'syncask') {
+    const here = describe(S), there = describe(sync.ask?.remote || {}), when = t => t ? new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never';
+    const side = (v, icon, title, q) => `<button data-a="syncKeep" data-v="${v}">${ic(icon)}<b>${title}<span>${q.text}<br>Changed ${when(q.at)}</span></b></button>`;
+    return `<div class="scrim"></div><div class="sheet" role="dialog"><div class="grab"></div><h2>Two different copies</h2><p class="muted">This device and the cloud have both changed. Which one is right? The other is kept on this device in case.</p>
+      <div class="menu plain">${side('phone', 'today', 'Keep this device', here)}${side('cloud', 'download', 'Keep the cloud copy', there)}</div></div>`;
   }
   if (sh.t === 'brief') {
     const one = sh.key && S.logs[sh.key], text = one ? workoutBrief(S, one, today()) : brief(S, today(), sh.days);
@@ -488,7 +495,7 @@ const A = {
   undo: async () => {
     if (!undoState) return;
     st.S = S = JSON.parse(undoState.snap);
-    if (undoState.photo) { await photos.set(undoState.photo.key, undoState.photo.blob); delete urls[undoState.photo.key]; loading.delete(undoState.photo.key); }
+    if (undoState.photo) { await photos.set(undoState.photo.key, undoState.photo.blob); S.photoIndex[undoState.photo.key] = 1; delete urls[undoState.photo.key]; loading.delete(undoState.photo.key); }
     if (ui.open && !S.logs[ui.open]) { ui.open = null; ui.min = false; ui.timer = null; }
     if (ui.summary && S.logs[ui.summary]?.status !== 'done') ui.summary = null;
     undoState = null; ui.sheet = null; $('#toast').className = '';
@@ -551,6 +558,10 @@ const A = {
   sesRpe: d => { const log = S.logs[ui.summary]; log.rpe = log.rpe === +d.v ? null : +d.v; },
   sumDone: () => { ui.summary = null; ui.tab = 'today'; },
   backup: () => A.export(),
+  syncIn: async () => { const ok = await signIn(ui.sync.email, ui.sync.pw); ui.sync.pw = ''; toast(ok ? 'Signed in. Sync is on' : sync.err || 'Could not sign in', ok ? 'check' : 'x'); },
+  syncOut: () => { signOut(); toast('Signed out. Data stays on this device'); },
+  syncNow: async () => { await syncRun(); toast(sync.status === 'ok' ? 'Synced' : sync.status === 'offline' ? 'Offline. Will sync later' : sync.err || 'Not synced', sync.status === 'ok' ? 'check' : 'x'); },
+  syncKeep: async d => { ui.sheet = null; await syncResolve(d.v); toast(d.v === 'cloud' ? 'Using the cloud copy' : 'Using this device'); },
   brief: d => { ui.sheet = { t: 'brief', days: 14, key: d.key || null }; },
   briefDays: d => { ui.sheet.days = +d.v; },
   briefCopy: async () => {
@@ -641,7 +652,7 @@ const A = {
   cmpToggle: () => { ui.cmp.on = !ui.cmp.on; },
   cmpSet: d => { ui.cmp[d.k] = d.v; if (d.k === 'pose') { ui.cmp.a = ui.cmp.b = null; } },
   delPhoto: d => { ui.sheet = { t: 'ask', text: 'Delete this photo?', do: 'delPhotoYes', id: d.key }; },
-  delPhotoYes: async d => { undoPhoto = { key: d.id, blob: await photos.get(d.id) }; await photos.del(d.id); delete S.photoIndex[d.id]; delete urls[d.id]; loading.delete(d.id); close(); },
+  delPhotoYes: async d => { undoPhoto = { key: d.id, blob: await photos.get(d.id) }; await photos.del(d.id); removePhoto(d.id); delete S.photoIndex[d.id]; delete urls[d.id]; loading.delete(d.id); close(); },
   goalDone: d => { const g = P().goals[+d.i]; g.done = !g.done; },
 
   pct: d => { const ph = P().phases[+d.w]; ph.pct = +d.v; ph.checked = true; },
@@ -738,14 +749,15 @@ document.addEventListener('change', async e => {
       if (data.app !== 'project60' || !data.state?.programmes) throw 0;
       await photos.clear();
       for (const [k, url] of Object.entries(data.photos || {})) await photos.set(k, await (await fetch(url)).blob());
-      st.S = S = data.state; Object.keys(urls).forEach(k => delete urls[k]); loading.clear();
+      st.S = S = data.state; S.updatedAt = Date.now(); for (const k of Object.keys(S.photoIndex || {})) S.photoIndex[k] = 1; Object.keys(urls).forEach(k => delete urls[k]); loading.clear();
       await flush(); render(); toast('Backup restored', 'download');
     } catch { toast('That file is not a Project 60 backup', 'x'); }
     return;
   }
   bound(e, true);
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else if (ui.open) keepAwake(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); syncRun(); } else { if (ui.open) keepAwake(true); syncRun(); } });
+window.addEventListener('online', () => syncRun());
 
 // ---------- start ----------
 (async () => {
@@ -759,6 +771,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
     }
     S.v = 2; save();
   }
+  loaded();
+  st.onSave = syncSoon;
+  sync.onAdopt = s => { S = s; for (const k of ['logs', 'moves', 'extras', 'daily', 'measures', 'photoIndex', 'rest']) S[k] ||= {}; if (ui.open && !S.logs[ui.open]) { ui.open = null; ui.min = false; } ui.summary = null; loaded(); render(); toast('Updated from the cloud', 'download'); };
+  sync.onChange = () => { if (sync.ask && ui.sheet?.t !== 'syncask') ui.sheet = { t: 'syncask' }; if (ui.tab === 'plan' || sync.ask) render(); };
+  syncRun();
   ui.date = today();
   navigator.storage?.persist?.();
   render();
