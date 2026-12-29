@@ -1,6 +1,6 @@
 // Offline support: keep a copy of the app on the phone so it opens with no
 // signal. Bump VERSION whenever the app files change.
-const VERSION = 'p60-v8';
+const VERSION = 'p60-v9';
 const FILES = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png',
   'js/app.js', 'js/views.js', 'js/store.js', 'js/logic.js', 'js/template.js', 'js/db.js', 'js/icons.js', 'js/body.js', 'js/brief.js', 'js/sync.js', 'js/config.js'];
 
